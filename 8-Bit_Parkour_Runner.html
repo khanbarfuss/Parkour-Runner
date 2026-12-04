@@ -1,0 +1,3620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- iOS Web App / PWA Viewport & Standalone Meta Configuration -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Parkour Run">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#5c94fc">
+    <title>8-Bit Parkour Run</title>
+
+    <!-- Dynamic Apple Touch Icon target -->
+    <link id="apple-icon" rel="apple-touch-icon" href="">
+
+    <!-- Retro Pixel Arcade Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+    <style>
+        /* Reset & iOS Safari Touch Prevention */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+            inset: 0;
+            background-color: #5c94fc;
+            font-family: 'Press Start 2P', 'Courier New', Courier, monospace;
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Retro Arcade HUD respecting iOS Safe Area Insets */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding-top: calc(env(safe-area-inset-top, 12px) + 10px);
+            padding-left: calc(env(safe-area-inset-left, 12px) + 14px);
+            padding-right: calc(env(safe-area-inset-right, 12px) + 14px);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            color: #ffffff;
+            text-shadow: 2px 2px 0px #000000;
+            gap: 8px;
+        }
+
+        .hud-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            flex: 1;
+            pointer-events: none;
+        }
+
+        .hud-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            pointer-events: none;
+        }
+
+        .hud-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .hud-label {
+            font-size: 8.5px;
+            letter-spacing: 1px;
+            color: #fcfcfc;
+        }
+
+        .hud-value {
+            font-size: 11.5px;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hud-value.low-time {
+            color: #ff5252;
+            animation: urgentBlink 0.45s infinite steps(2);
+        }
+
+        .hud-power-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border: 2px solid #000;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.45);
+            color: #d8d8d8;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .hud-power-badge.is-super {
+            background: #e52521;
+            color: #fbd000;
+            box-shadow: inset -2px -2px 0 #8b0000, inset 2px 2px 0 #ff7370;
+        }
+
+        @keyframes urgentBlink {
+            0%, 100% { color: #ff5252; }
+            50% { color: #fbd000; }
+        }
+
+        .coin-dot {
+            display: inline-block;
+            width: 9px;
+            height: 13px;
+            background: #fbd000;
+            border: 2px solid #000;
+            border-radius: 3px;
+            box-shadow: inset -2px 0 0 #e59000;
+            animation: coinBlink 0.7s infinite steps(2);
+        }
+
+        .pink-coin-dot {
+            display: inline-block;
+            width: 10px;
+            height: 13px;
+            background: #ff4fa3;
+            border: 2px solid #000;
+            border-radius: 3px;
+            box-shadow: inset -2px 0 0 #b81d68;
+        }
+
+        @keyframes coinBlink {
+            0%, 100% { transform: scaleX(1); background: #fbd000; }
+            50% { transform: scaleX(0.55); background: #fff380; }
+        }
+
+        /* Accessible Mute & Quick Restart Controls */
+        .hud-controls {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .icon-btn {
+            background: #e52521;
+            color: #ffffff;
+            border: 3px solid #000000;
+            box-shadow: inset -3px -3px 0px #8b0000, inset 3px 3px 0px #ff7370, 3px 3px 0px rgba(0,0,0,0.45);
+            border-radius: 6px;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            touch-action: manipulation;
+            transition: transform 0.06s;
+        }
+
+        .icon-btn svg {
+            pointer-events: none;
+        }
+
+        .icon-btn.secondary {
+            background: #fc9838;
+            box-shadow: inset -3px -3px 0px #a84c00, inset 3px 3px 0px #ffd080, 3px 3px 0px rgba(0,0,0,0.45);
+        }
+
+        .icon-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: inset -2px -2px 0px #8b0000, 1px 1px 0px rgba(0,0,0,0.45);
+        }
+
+        .icon-btn.muted {
+            background: #7c7c7c;
+            box-shadow: inset -3px -3px 0px #444444, inset 3px 3px 0px #b0b0b0, 3px 3px 0px rgba(0,0,0,0.45);
+        }
+
+        /* Overlay Modals (Start & Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: calc(env(safe-area-inset-top, 16px) + 16px)
+                     calc(env(safe-area-inset-right, 16px) + 14px)
+                     calc(env(safe-area-inset-bottom, 16px) + 16px)
+                     calc(env(safe-area-inset-left, 16px) + 14px);
+            background: rgba(0, 0, 0, 0.42);
+            z-index: 20;
+            transition: opacity 0.18s ease;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .retro-card {
+            background: #c84c0c;
+            border: 4px solid #000000;
+            box-shadow:
+                inset -5px -5px 0px #7c2800,
+                inset 5px 5px 0px #fc9838,
+                8px 8px 0px rgba(0, 0, 0, 0.55);
+            border-radius: 10px;
+            padding: 20px 18px;
+            max-width: 430px;
+            width: 100%;
+            text-align: center;
+            color: #ffffff;
+        }
+
+        .title-banner {
+            font-size: clamp(18px, 5.2vw, 25px);
+            line-height: 1.35;
+            color: #fbd000;
+            text-shadow: 3px 3px 0px #000000;
+            margin-bottom: 12px;
+        }
+
+        .mechanics-list {
+            background: rgba(0, 0, 0, 0.32);
+            border: 3px solid #000000;
+            border-radius: 6px;
+            padding: 11px 12px;
+            margin-bottom: 15px;
+            text-align: left;
+            font-size: 8px;
+            line-height: 1.7;
+            color: #fff8e7;
+            text-shadow: 1px 1px 0px #000000;
+        }
+
+        .mechanics-list div {
+            margin-bottom: 5px;
+        }
+
+        .mechanics-list div:last-child {
+            margin-bottom: 0;
+        }
+
+        .hl-gold { color: #fbd000; }
+        .hl-green { color: #80e27e; }
+        .hl-pink { color: #ff77bc; }
+        .hl-red { color: #ff8a80; }
+
+        .score-summary {
+            background: rgba(0, 0, 0, 0.35);
+            border: 3px solid #000000;
+            border-radius: 6px;
+            padding: 14px;
+            margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .summary-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .summary-label {
+            font-size: 8.5px;
+            color: #fc9838;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .summary-val {
+            font-size: 13px;
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        .new-record-badge {
+            grid-column: span 2;
+            font-size: 9.5px;
+            color: #43b047;
+            background: #000;
+            padding: 6px 8px;
+            border-radius: 4px;
+            display: none;
+            animation: blinkText 0.6s infinite steps(2);
+        }
+
+        .new-record-badge.visible {
+            display: block;
+        }
+
+        @keyframes blinkText {
+            0%, 100% { color: #fbd000; }
+            50% { color: #ffffff; }
+        }
+
+        .arcade-btn {
+            display: inline-block;
+            width: 100%;
+            padding: 15px 18px;
+            font-family: inherit;
+            font-size: 13px;
+            color: #ffffff;
+            background: #43b047;
+            border: 4px solid #000000;
+            border-radius: 8px;
+            box-shadow:
+                inset -4px -4px 0px #1e6b22,
+                inset 4px 4px 0px #80e27e,
+                0px 5px 0px #000000;
+            text-shadow: 2px 2px 0px #000000;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.06s;
+        }
+
+        .arcade-btn:active {
+            transform: translateY(3px);
+            box-shadow:
+                inset -3px -3px 0px #1e6b22,
+                inset 3px 3px 0px #80e27e,
+                0px 2px 0px #000000;
+        }
+
+        .ios-hint {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 2px dashed rgba(0, 0, 0, 0.45);
+            font-size: 7.5px;
+            line-height: 1.65;
+            color: #ffe8c8;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Compact adjustments for landscape mobile screens */
+        @media (max-height: 460px) {
+            .retro-card {
+                padding: 10px 14px;
+                max-width: 520px;
+            }
+            .title-banner {
+                font-size: 15px;
+                margin-bottom: 6px;
+            }
+            .mechanics-list {
+                padding: 7px 10px;
+                margin-bottom: 9px;
+                font-size: 7px;
+                line-height: 1.45;
+            }
+            .score-summary {
+                padding: 8px;
+                margin-bottom: 10px;
+            }
+            .arcade-btn {
+                padding: 9px 14px;
+                font-size: 11px;
+            }
+            .ios-hint {
+                display: none;
+            }
+            .hud-label { font-size: 7.5px; }
+            .hud-value { font-size: 10px; }
+            .icon-btn { width: 36px; height: 36px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Top Retro Arcade HUD -->
+        <div id="hud">
+            <div class="hud-stats">
+                <div class="hud-block">
+                    <span class="hud-label">SCORE</span>
+                    <span class="hud-value" id="hud-score">000000</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">COINS</span>
+                    <span class="hud-value">
+                        <span class="coin-dot"></span><span id="hud-coins">00</span>
+                        <span class="pink-coin-dot" title="Pink Rally Coins (10x)"></span><span id="hud-pink">0</span>
+                    </span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">POWER</span>
+                    <span class="hud-value">
+                        <span id="hud-power" class="hud-power-badge">SMALL</span>
+                    </span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">TIME</span>
+                    <span class="hud-value" id="hud-time">060</span>
+                </div>
+                <div class="hud-block">
+                    <span class="hud-label">SECTOR</span>
+                    <span class="hud-value" id="hud-world">1-1</span>
+                </div>
+            </div>
+
+            <div class="hud-controls">
+                <button id="quick-restart-btn" class="icon-btn secondary" aria-label="Restart Run" title="Restart Course">
+                    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M8 2a6 6 0 1 0 5.65 8h-2.2A4 4 0 1 1 8 4v2.5L12.5 3 8-.5V2z"/>
+                    </svg>
+                </button>
+                <button id="mute-btn" class="icon-btn" aria-label="Toggle Sound" title="Mute / Unmute">
+                    <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2 5h3l4-3v12l-4-3H2V5zm9 1h2v4h-2V6zm3-2h1v8h-1V4z"/>
+                    </svg>
+                    <svg id="icon-sound-off" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" style="display:none;">
+                        <path d="M2 5h3l4-3v12l-4-3H2V5zm9 2l2 2m0-2l-2 2" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Start Screen Modal -->
+        <div id="start-overlay" class="overlay">
+            <div class="retro-card">
+                <div class="title-banner">SUPER PARKOUR<br>RUNNER</div>
+                <div class="mechanics-list">
+                    <div><span class="hl-gold">&bull; AUTO-VAULT:</span> Vaults 1-tile blocks &amp; Goombas! Tap mid-vault for a <span class="hl-gold">BOOST JUMP!</span></div>
+                    <div><span class="hl-red">&bull; MUSHROOM [?]:</span> Bump <span class="hl-gold">[?]</span> blocks to grab <span class="hl-red">MUSHROOMS</span>, grow <span class="hl-gold">SUPER</span> &amp; <span class="hl-gold">SMASH BRICKS!</span></div>
+                    <div><span class="hl-green">&bull; SPIKEY SHIELD:</span> Hitting a <span class="hl-red">SPIKEY GUY</span> while Super shrinks you instead of dying!</div>
+                    <div><span class="hl-pink">&bull; WALL KICK &amp; SPIN:</span> Slide down walls &amp; tap to kick opposite! Tap mid-air to spin!</div>
+                </div>
+                <button id="start-btn" class="arcade-btn">TAP TO RUN!</button>
+                <div id="ios-install-hint" class="ios-hint">
+                    iOS TIP: TAP SHARE &rarr; "ADD TO HOME SCREEN"<br>FOR FULLSCREEN STANDALONE APP!
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div id="gameover-overlay" class="overlay hidden">
+            <div class="retro-card">
+                <div class="title-banner" id="gameover-reason" style="color:#ff5252;">COURSE ENDED</div>
+                <div class="score-summary">
+                    <div id="new-record" class="new-record-badge">★ NEW HIGH SCORE! ★</div>
+                    <div class="summary-item">
+                        <span class="summary-label">SCORE</span>
+                        <span class="summary-val" id="final-score">000000</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">BEST</span>
+                        <span class="summary-val" id="final-best">000000</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">COINS / PINK</span>
+                        <span class="summary-val" id="final-coins">00 / 0</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">BEST DIST</span>
+                        <span class="summary-val" id="final-dist">000m</span>
+                    </div>
+                </div>
+                <button id="restart-btn" class="arcade-btn">RUN AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. DYNAMIC PIXEL-ART APPLE TOUCH ICON GENERATOR & iOS SAFARI SETUP
+         * ============================================================================
+         */
+        (function setupIOSAppEnvironment() {
+            const isStandalone = window.navigator.standalone === true ||
+                                 window.matchMedia('(display-mode: standalone)').matches;
+            const hintEl = document.getElementById('ios-install-hint');
+            if (isStandalone && hintEl) {
+                hintEl.style.display = 'none';
+            }
+
+            // Generate crisp 180x180 pixel-art icon for iOS Home Screen
+            try {
+                const iconCanvas = document.createElement('canvas');
+                iconCanvas.width = 180;
+                iconCanvas.height = 180;
+                const ictx = iconCanvas.getContext('2d');
+                ictx.imageSmoothingEnabled = false;
+
+                // Sky Blue
+                ictx.fillStyle = '#5c94fc';
+                ictx.fillRect(0, 0, 180, 180);
+
+                // Green Pipe on Right
+                ictx.fillStyle = '#000000';
+                ictx.fillRect(134, 52, 46, 92);
+                ictx.fillStyle = '#00a800';
+                ictx.fillRect(138, 56, 42, 84);
+                ictx.fillStyle = '#80d010';
+                ictx.fillRect(144, 56, 10, 84);
+
+                // Tiled Brick Ground at bottom
+                ictx.fillStyle = '#c84c0c';
+                ictx.fillRect(0, 142, 180, 38);
+                ictx.fillStyle = '#fc9838';
+                ictx.fillRect(0, 142, 180, 5);
+                ictx.fillStyle = '#000000';
+                ictx.fillRect(0, 138, 180, 4);
+                for (let bx = 0; bx < 180; bx += 36) {
+                    ictx.fillRect(bx, 142, 4, 38);
+                }
+
+                // Super Mushroom Badge Top-Left
+                ictx.fillStyle = '#000000';
+                ictx.fillRect(16, 18, 36, 34);
+                ictx.fillStyle = '#e52521';
+                ictx.fillRect(20, 22, 28, 16);
+                ictx.fillStyle = '#ffffff';
+                ictx.fillRect(24, 25, 8, 8);
+                ictx.fillRect(38, 25, 6, 8);
+                ictx.fillStyle = '#fca044';
+                ictx.fillRect(24, 38, 20, 10);
+
+                // 12x14 Pixel Art Hero mid-jump
+                const heroGrid = [
+                    "....RRRRR...",
+                    "...RRRRRRRRR",
+                    "...BBBSSBS..",
+                    "..BSBSSSBSSS",
+                    "..BSBBSSSBSS",
+                    "..BBSSSSBBBB",
+                    "....SSSSSS..",
+                    "..RRRRBBRRR.",
+                    ".RRRRBBBBRRR",
+                    "SSRRBYBBYBRS",
+                    "SSSBBBBBBBBS",
+                    "..BBBBBBBB..",
+                    ".BBB....BBB.",
+                    "BBBB....BBBB"
+                ];
+                const palette = {
+                    'R': '#e52521',
+                    'S': '#fca044',
+                    'B': '#0058f8',
+                    'Y': '#fbd000'
+                };
+                const pxSize = 6;
+                const startX = 48;
+                const startY = 48;
+                for (let r = 0; r < heroGrid.length; r++) {
+                    for (let c = 0; c < heroGrid[r].length; c++) {
+                        const ch = heroGrid[r][c];
+                        if (palette[ch]) {
+                            ictx.fillStyle = '#000000';
+                            ictx.fillRect(startX + c * pxSize + 3, startY + r * pxSize + 3, pxSize, pxSize);
+                        }
+                    }
+                }
+                for (let r = 0; r < heroGrid.length; r++) {
+                    for (let c = 0; c < heroGrid[r].length; c++) {
+                        const ch = heroGrid[r][c];
+                        if (palette[ch]) {
+                            ictx.fillStyle = palette[ch];
+                            ictx.fillRect(startX + c * pxSize, startY + r * pxSize, pxSize, pxSize);
+                        }
+                    }
+                }
+
+                const appleIconLink = document.getElementById('apple-icon');
+                if (appleIconLink) {
+                    appleIconLink.href = iconCanvas.toDataURL('image/png');
+                }
+            } catch (err) {
+                console.warn('Could not generate dynamic apple-touch-icon:', err);
+            }
+
+            // Prevent iOS Safari pinch-zoom and double-tap zoom gestures
+            document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+            document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+            document.addEventListener('touchmove', (e) => {
+                if (e.scale !== 1) e.preventDefault();
+            }, { passive: false });
+        })();
+
+        /**
+         * ============================================================================
+         * 2. SYNTHESIZED 8-BIT CHIPTUNE WEB AUDIO ENGINE (With Mushroom & Shrink SFX)
+         * ============================================================================
+         */
+        class ChiptuneAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                try {
+                    this.muted = localStorage.getItem('parkour_runner_muted') === 'true';
+                } catch (e) {}
+                this.unlocked = false;
+            }
+
+            unlock() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return;
+                        this.ctx = new AudioCtx();
+                    }
+                    if (this.ctx.state === 'suspended') {
+                        const resumePromise = this.ctx.resume();
+                        if (resumePromise && typeof resumePromise.catch === 'function') {
+                            resumePromise.catch(() => {});
+                        }
+                    }
+                    if (!this.unlocked && this.ctx) {
+                        const buffer = this.ctx.createBuffer(1, 1, 22050);
+                        const source = this.ctx.createBufferSource();
+                        source.buffer = buffer;
+                        source.connect(this.ctx.destination);
+                        source.start(0);
+                        this.unlocked = true;
+                    }
+                } catch (e) {}
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                try {
+                    localStorage.setItem('parkour_runner_muted', String(this.muted));
+                } catch (e) {}
+                return this.muted;
+            }
+
+            playJump(isSuper = false) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    const startF = isSuper ? 155 : 195;
+                    const endF = isSuper ? 540 : 640;
+                    osc.frequency.setValueAtTime(startF, now);
+                    osc.frequency.exponentialRampToValueAtTime(endF, now + 0.16);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } catch (e) {}
+            }
+
+            playVault() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } catch (e) {}
+            }
+
+            playWallKick() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(330, now);
+                    osc.frequency.setValueAtTime(495, now + 0.045);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+
+            playAirSpin() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.setValueAtTime(660, now + 0.04);
+                    osc.frequency.setValueAtTime(560, now + 0.08);
+                    osc.frequency.setValueAtTime(740, now + 0.12);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+
+            playCoin(isPink = false) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    if (isPink) {
+                        osc.frequency.setValueAtTime(1046.5, now);
+                        osc.frequency.setValueAtTime(1318.5, now + 0.06);
+                        osc.frequency.setValueAtTime(1567.98, now + 0.12);
+                    } else {
+                        osc.frequency.setValueAtTime(987.77, now);
+                        osc.frequency.setValueAtTime(1318.51, now + 0.07);
+                    }
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                } catch (e) {}
+            }
+
+            // Classic NES Mushroom Sprout rising out of [?] block!
+            playMushroomSprout() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [261.63, 311.13, 349.23, 392.00, 466.16, 523.25, 622.25, 783.99];
+                    notes.forEach((f, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        const t = now + idx * 0.038;
+                        osc.frequency.setValueAtTime(f, t);
+                        gain.gain.setValueAtTime(0.11, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.055);
+                    });
+                } catch (e) {}
+            }
+
+            // Classic NES Ascending 1-Up / Power-Up Grow Fanfare!
+            playPowerUp() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const arpeggio = [
+                        329.63, 392.00, 659.25, 523.25, 587.33, 783.99,
+                        392.00, 493.88, 783.99, 659.25, 783.99, 1046.50
+                    ];
+                    arpeggio.forEach((f, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        const t = now + idx * 0.035;
+                        osc.frequency.setValueAtTime(f, t);
+                        gain.gain.setValueAtTime(0.13, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.06);
+                    });
+                } catch (e) {}
+            }
+
+            // Classic NES Descending Pipe / Power-Down Shrink Sound!
+            playPowerDown() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const steps = [620, 480, 560, 410, 470, 320, 380, 220];
+                    steps.forEach((f, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        const t = now + idx * 0.045;
+                        osc.frequency.setValueAtTime(f, t);
+                        osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.04);
+                        gain.gain.setValueAtTime(0.14, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.05);
+                    });
+                } catch (e) {}
+            }
+
+            playBump() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(185, now);
+                    osc.frequency.exponentialRampToValueAtTime(65, now + 0.09);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } catch (e) {}
+            }
+
+            // Crisp 8-Bit Brick Shatter / Crunch Sound Effect!
+            playBrickBreak() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const duration = 0.22;
+                    const sampleRate = this.ctx.sampleRate;
+                    const bufferSize = Math.floor(sampleRate * duration);
+                    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
+                    const data = noiseBuffer.getChannelData(0);
+
+                    // Quantized LFSR-style 8-bit crunch noise
+                    let hold = 0;
+                    for (let i = 0; i < bufferSize; i++) {
+                        if (i % 6 === 0) {
+                            hold = (Math.random() * 2 - 1);
+                        }
+                        data[i] = hold;
+                    }
+
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = noiseBuffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(920, now);
+                    filter.frequency.exponentialRampToValueAtTime(190, now + duration);
+                    filter.Q.value = 1.4;
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    noise.start(now);
+                    noise.stop(now + duration);
+
+                    // Punchy low square impact underneath the crunch
+                    const osc = this.ctx.createOscillator();
+                    const oscGain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(58, now + 0.14);
+                    oscGain.gain.setValueAtTime(0.16, now);
+                    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.connect(oscGain);
+                    oscGain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } catch (e) {}
+            }
+
+            playStomp() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.setValueAtTime(260, now + 0.04);
+                    osc.frequency.exponentialRampToValueAtTime(720, now + 0.13);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } catch (e) {}
+            }
+
+            playCheckpoint() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((f, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.065);
+                        gain.gain.setValueAtTime(0.12, now + idx * 0.065);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.16);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + idx * 0.065);
+                        osc.stop(now + idx * 0.065 + 0.16);
+                    });
+                } catch (e) {}
+            }
+
+            playSpringPad() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.15);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } catch (e) {}
+            }
+
+            playGameOver() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [
+                        { f: 493.88, t: 0.00, d: 0.11 },
+                        { f: 698.46, t: 0.13, d: 0.14 },
+                        { f: 698.46, t: 0.30, d: 0.11 },
+                        { f: 659.25, t: 0.44, d: 0.11 },
+                        { f: 587.33, t: 0.58, d: 0.11 },
+                        { f: 523.25, t: 0.72, d: 0.28 }
+                    ];
+                    notes.forEach(n => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(n.f, now + n.t);
+                        gain.gain.setValueAtTime(0.13, now + n.t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now + n.t);
+                        osc.stop(now + n.t + n.d);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. PIXEL-ART SPRITES (Small Hero, Tall Super Hero, Mushroom, Goomba, Spiny)
+         * ============================================================================
+         */
+        const SPRITES = {
+            // --- SMALL HERO (12x16) ---
+            heroIdle: [
+                "...RRRRR....",
+                "..RRRRRRRRR.",
+                "..KKKSSKS...",
+                ".KSKSSSKSSS.",
+                ".KSKKSSSKSS.",
+                ".KKSSSSKKKK.",
+                "...SSSSSS...",
+                "..RRBRRBRR..",
+                ".RRRBRRBRRR.",
+                ".RRRBBBBBRR.",
+                ".SSRBYBBYBS.",
+                ".SSBBBBBBBS.",
+                ".SSBBBBBBBS.",
+                "...BBB..BBB.",
+                "..KKK....KKK",
+                ".KKKK....KKKK"
+            ],
+            heroPush: [
+                "...RRRRR....",
+                "..RRRRRRRRR.",
+                "..KKKSSKS...",
+                ".KSKSSSKSSS.",
+                ".KSKKSSSKSS.",
+                ".KKSSSSKKKK.",
+                "...SSSSSS...",
+                "..RRRRBBRRSS",
+                ".RRRRBBBBRSS",
+                "..RRBYBBYB..",
+                "..BBBBBBBB..",
+                "..BBBBBBBB..",
+                ".BBB....BBB.",
+                "KKKK.....KKK",
+                "............",
+                "............"
+            ],
+            heroRun1: [
+                "...RRRRR....",
+                "..RRRRRRRRR.",
+                "..KKKSSKS...",
+                ".KSKSSSKSSS.",
+                ".KSKKSSSKSS.",
+                ".KKSSSSKKKK.",
+                "...SSSSSS...",
+                "..RRRRBBR...",
+                ".RRRRBBBBRS.",
+                "SSRRBYBBBBSS",
+                "SS.BBBBBBBB.",
+                "...BBBBBBBB.",
+                "..BBB...BBB.",
+                ".KKK.....KKK",
+                ".KKKK.......",
+                "............"
+            ],
+            heroRun2: [
+                "....RRRRR...",
+                "...RRRRRRRRR",
+                "...KKKSSKS..",
+                "..KSKSSSKSSS",
+                "..KSKKSSSKSS",
+                "..KKSSSSKKKK",
+                "....SSSSSS..",
+                "...RRBRRBR..",
+                "...RRRBBBBR.",
+                "...SSBYBBB..",
+                "...SSBBBBBB.",
+                "....BBBBBBB.",
+                "....BBB.BBB.",
+                "...KKK..KKK.",
+                "........KKKK",
+                "............"
+            ],
+            heroRun3: [
+                "...RRRRR....",
+                "..RRRRRRRRR.",
+                "..KKKSSKS...",
+                ".KSKSSSKSSS.",
+                ".KSKKSSSKSS.",
+                ".KKSSSSKKKK.",
+                "...SSSSSS...",
+                "...RRBBBRR..",
+                "..SRBBBBBRR.",
+                "..SSBYBBBBRS",
+                "...BBBBBBBB.",
+                "..BBBBBBBBB.",
+                ".BBB....BBB.",
+                "KKKK.....KKK",
+                "............",
+                "............"
+            ],
+            heroJump: [
+                "...RRRRR...S",
+                "..RRRRRRRRSS",
+                "..KKKSSKS.SS",
+                ".KSKSSSKSSSS",
+                ".KSKKSSSKSSS",
+                ".KKSSSSKKKKS",
+                "...SSSSSS.RR",
+                "..RRRRBBRRR.",
+                ".RRRRBBBBRR.",
+                "SSRRBYBBYBB.",
+                "SS.BBBBBBBBB",
+                "..BBBBBBBBKK",
+                ".BBBB...BBKK",
+                "KKK......KK.",
+                "KK..........",
+                "............"
+            ],
+            heroWallSlide: [
+                "....RRRRR...",
+                "...RRRRRRRR.",
+                "...SKSSKKK..",
+                "..SSSKSSKSKS",
+                "..SSKSSKKSKS",
+                "...KKKKSSSSS",
+                ".....SSSSSSS",
+                "....RRBBBRSS",
+                "...RRRBBBBRS",
+                "...RRBYBBB..",
+                "....BBBBBBB.",
+                "....BBBBBBB.",
+                ".....BBB.KKK",
+                "....KKK..KKK",
+                "...KKKK.....",
+                "............"
+            ],
+            heroVault: [
+                "............",
+                "...BBBBBB...",
+                "..BBBBBBBB..",
+                ".KKBBBBBBBR.",
+                ".KKKBYBBYRR.",
+                "..BBBBBBBRRR",
+                "..SSRRRRRRRR",
+                "..SSSSSSKKK.",
+                "...SSSSSKSS.",
+                "....SSSKSSS.",
+                ".....RRRRR..",
+                "............",
+                "............",
+                "............",
+                "............",
+                "............"
+            ],
+            heroDead: [
+                "...RRRRR....",
+                "..RRRRRRRRR.",
+                "..KKKSSKS...",
+                ".KSKSXSKXSS.",
+                ".KSKKSXSKXS.",
+                ".KKSSSSKKKK.",
+                "...SSSSSS...",
+                ".SSRRRRRRSS.",
+                "SS.BBBBBB.SS",
+                "...BYBBYB...",
+                "..BBBBBBBB..",
+                ".BBBB..BBBB.",
+                ".KKK....KKK.",
+                "KKKK....KKKK",
+                "............",
+                "............"
+            ],
+
+            // --- TALL SUPER HERO (16x24 Authentic NES Super Proportions!) ---
+            superIdle: [
+                "....RRRRRRR.....",
+                "...RRRRRRRRRRR..",
+                "...KKKSSSSKS....",
+                "..KSKSSSSSKSSS..",
+                "..KSKKSSSSSKSSS.",
+                "..KKKSSSSSKKKKK.",
+                "....SSSSSSSSS...",
+                "...RRRRBBRRRR...",
+                "..RRRRRBBRRRRR..",
+                ".RRRRRRBBBRRRRR.",
+                ".WWWRRBBBBBRRWW.",
+                ".WWWRBYBBBBYBRWW",
+                ".WWWRBBBBBBBBRWW",
+                "..BBBBBBBBBBBB..",
+                "..BBBBBBBBBBBB..",
+                "..BBBBBBBBBBBB..",
+                "..BBBBB..BBBBB..",
+                "..BBBB....BBBB..",
+                "..BBBB....BBBB..",
+                ".KKKKK....KKKKK.",
+                ".KKKKKK..KKKKKK.",
+                "................",
+                "................",
+                "................"
+            ],
+            superPush: [
+                "....RRRRRRR.....",
+                "...RRRRRRRRRRR..",
+                "...KKKSSSSKS....",
+                "..KSKSSSSSKSSS..",
+                "..KSKKSSSSSKSSS.",
+                "..KKKSSSSSKKKKK.",
+                "....SSSSSSSSS...",
+                "...RRRRRBBRRRWW.",
+                "..RRRRRRBBRRRWWW",
+                "..RRRRRBBBBRRWW.",
+                "...RRRBYBBYBB...",
+                "...BBBBBBBBBBB..",
+                "...BBBBBBBBBBB..",
+                "..BBBBBBBBBBBB..",
+                "..BBBBB...BBBB..",
+                ".BBBBB....BBBB..",
+                ".KKKK.....KKKKK.",
+                "KKKKK.....KKKKKK",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+            superRun1: [
+                "....RRRRRRR.....",
+                "...RRRRRRRRRRR..",
+                "...KKKSSSSKS....",
+                "..KSKSSSSSKSSS..",
+                "..KSKKSSSSSKSSS.",
+                "..KKKSSSSSKKKKK.",
+                "....SSSSSSSSS...",
+                "...RRRRRBBRR....",
+                "..RRRRRRBBRRRWW.",
+                "WWWRRRRBBBBBRWWW",
+                "WWWRRRBYBBBBYBW.",
+                "...BBBBBBBBBBB..",
+                "...BBBBBBBBBBBB.",
+                "...BBBBBBBBBBBB.",
+                "..BBBBB....BBBB.",
+                ".BBBBB.....BBBB.",
+                ".KKKK.......KKKK",
+                "KKKKK.......KKKK",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+            superRun2: [
+                ".....RRRRRRR....",
+                "....RRRRRRRRRRR.",
+                "....KKKSSSSKS...",
+                "...KSKSSSSSKSSS.",
+                "...KSKKSSSSSKSSS",
+                "...KKKSSSSSKKKKK",
+                ".....SSSSSSSSS..",
+                "....RRRRBBRRR...",
+                "...RRRRRBBRRRR..",
+                "...WWWRBBBBBRR..",
+                "...WWWRBYBBYBB..",
+                "....BBBBBBBBBB..",
+                "....BBBBBBBBBBB.",
+                "....BBBBBBBBBBB.",
+                "....BBBB...BBBB.",
+                "....BBBB...BBBB.",
+                "...KKKKK...KKKKK",
+                "...........KKKKK",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+            superRun3: [
+                "....RRRRRRR.....",
+                "...RRRRRRRRRRR..",
+                "...KKKSSSSKS....",
+                "..KSKSSSSSKSSS..",
+                "..KSKKSSSSSKSSS.",
+                "..KKKSSSSSKKKKK.",
+                "....SSSSSSSSS...",
+                "....RRBBBBRRR...",
+                "...WRRBBBBBRRR..",
+                "..WWWRBYBBBBBRWW",
+                "..WWWRBBBBBBBBRW",
+                "...BBBBBBBBBBBB.",
+                "..BBBBBBBBBBBBB.",
+                "..BBBBBBBBBBBBB.",
+                ".BBBBB.....BBBB.",
+                "BBBBB......BBBB.",
+                "KKKKK.......KKKK",
+                "KKKK........KKKK",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+            superJump: [
+                "....RRRRRRR..WWW",
+                "...RRRRRRRRRRWWW",
+                "...KKKSSSSKS.RRR",
+                "..KSKSSSSSKSSRRR",
+                "..KSKKSSSSSKSRRR",
+                "..KKKSSSSSKKKRR.",
+                "....SSSSSSSSSRR.",
+                "..RRRRRRBBRRRR..",
+                ".RRRRRRRBBRRRR..",
+                "WWWRRRRBBBBBRR..",
+                "WWWRRRBYBBBBYBB.",
+                ".WW.BBBBBBBBBBBB",
+                "...BBBBBBBBBBBBK",
+                "..BBBBBBBBBBBBKK",
+                ".BBBBB....BBBBKK",
+                "KKKKK......KKKK.",
+                "KKKK............",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+            superWallSlide: [
+                ".....RRRRRRR....",
+                "....RRRRRRRRRR..",
+                "....SKSSSSKKK...",
+                "...SSSKSSSSKSKS.",
+                "..SSSKSSSSSKKSKS",
+                "...KKKKKSSSSSKK.",
+                ".....SSSSSSSSS..",
+                "....RRRRBBBRRWW.",
+                "...RRRRRBBBBRWWW",
+                "...RRRRBYBBBBRW.",
+                "....BBBBBBBBBB..",
+                "....BBBBBBBBBBB.",
+                "....BBBBBBBBBBB.",
+                ".....BBBB..BBBB.",
+                ".....BBBB..KKKK.",
+                "....KKKKK..KKKKK",
+                "...KKKKK........",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................"
+            ],
+
+            // --- SUPER MUSHROOM POWER-UP (16x16 Red Cap + White Spots!) ---
+            superMushroom: [
+                ".....KKKKKK.....",
+                "...KKRRRRRRKK...",
+                "..KRRWWWWWRRRK..",
+                ".KRWWWWWWRRRRRK.",
+                ".KRWWWWWWRRWWWRK",
+                "KRRRWWWWRRRWWWWR",
+                "KRRRRRRRRRRWWWWR",
+                "KWWWRRRRRRRRRRRK",
+                "KWWWWRRRRRRRRRRK",
+                "KKKKWWWWWWWWKKKK",
+                "..KKSSSSSSSSKK..",
+                "..KSSSKSSKSSSK..",
+                "..KSSSKSSKSSSK..",
+                "..KSSSSSSSSSSK..",
+                "...KKKKKKKKKK...",
+                "................"
+            ],
+
+            // --- 16x16 GOOMBA ---
+            goomba1: [
+                "......MMMM......",
+                "....MMMMMMMM....",
+                "...MMMMMMMMMM...",
+                "..MMMMMMMMMMMM..",
+                ".MMWWMMMMMMWWMM.",
+                ".MWWKWMMMMWKWWMM",
+                "MMWWKWKKKKWKWMMM",
+                "MMMWWWMMMMWWWMMM",
+                "MMMMMMMMMMMMMMMM",
+                ".MMMMMMMMMMMMMM.",
+                "....SSSSSSSS....",
+                "...SSSSSSSSSS...",
+                "...SSSSSSSSSS...",
+                "..KKKK....SSSS..",
+                ".KKKKKK....KKKK.",
+                ".KKKKKK....KKKK."
+            ],
+            goomba2: [
+                "......MMMM......",
+                "....MMMMMMMM....",
+                "...MMMMMMMMMM...",
+                "..MMMMMMMMMMMM..",
+                ".MMWWMMMMMMWWMM.",
+                ".MWWKWMMMMWKWWMM",
+                "MMWWKWKKKKWKWMMM",
+                "MMMWWWMMMMWWWMMM",
+                "MMMMMMMMMMMMMMMM",
+                ".MMMMMMMMMMMMMM.",
+                "....SSSSSSSS....",
+                "...SSSSSSSSSS...",
+                "...SSSSSSSSSS...",
+                "..SSSS....KKKK..",
+                ".KKKK....KKKKKK.",
+                ".KKKK....KKKKKK."
+            ],
+            goombaFlat: [
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "................",
+                "..MMMMMMMMMMMM..",
+                ".MMWWKKKKKKWWMM.",
+                "MMMMMMMMMMMMMMMM",
+                ".MMMMMMMMMMMMMM.",
+                "...SSSSSSSSSS...",
+                "..KKKK....KKKK..",
+                "................",
+                "................"
+            ],
+
+            // --- 16x14 SPINY ("SPIKEY GUY" - Sharp White Dorsal Spikes + Angry Eyes + Walking Feet) ---
+            spiny1: [
+                "..WW...WW...WW..",
+                ".WWWW.WWWW.WWWW.",
+                ".KRRRRRRRRRRRRK.",
+                "KRRRRWRRRRWRRRRK",
+                "KRRRRRRRRRRRRRRK",
+                "KRRRKKKKKKKKRRRK",
+                "KRRKWKRRRRKWKRRK",
+                "KRRKWKSSSSKWKRRK",
+                ".KSSSSSSSSSSSSK.",
+                "..KSSSSKKKKSSK..",
+                "..KKKK....SSSS..",
+                ".KKKKKK....KKKK.",
+                ".KKKKKK....KKKK.",
+                "................"
+            ],
+            spiny2: [
+                "..WW...WW...WW..",
+                ".WWWW.WWWW.WWWW.",
+                ".KRRRRRRRRRRRRK.",
+                "KRRRRWRRRRWRRRRK",
+                "KRRRRRRRRRRRRRRK",
+                "KRRRKKKKKKKKRRRK",
+                "KRRKWKRRRRKWKRRK",
+                "KRRKWKSSSSKWKRRK",
+                ".KSSSSSSSSSSSSK.",
+                "..KSSKKKKSSSSK..",
+                "..SSSS....KKKK..",
+                ".KKKK....KKKKKK.",
+                ".KKKK....KKKKKK.",
+                "................"
+            ]
+        };
+
+        const PALETTE = {
+            'R': '#e52521', // Red
+            'B': '#0058f8', // Overalls Blue
+            'S': '#fca044', // Skin Peach / Stem
+            'Y': '#fbd000', // Gold
+            'K': '#241200', // Dark Outline / Hair / Boots
+            'M': '#c84c0c', // Goomba Chestnut
+            'W': '#ffffff', // Crisp White Gloves / Spikes / Spots
+            'X': '#000000'  // Cross eyes
+        };
+
+        /**
+         * ============================================================================
+         * 4. SUPER MARIO RUN PARKOUR + MUSHROOM POWER-UP ENGINE
+         * ============================================================================
+         */
+        class ParkourRunnerGame {
+            constructor() {
+                this.canvas = document.getElementById('game-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = new ChiptuneAudio();
+
+                // Tile size = 26 logical px (Small Hero = 20x28, Super Hero = 22x42)
+                this.TILE = 26;
+                this.SMALL_W = 20;
+                this.SMALL_H = 28;
+                this.SUPER_W = 22;
+                this.SUPER_H = 42;
+
+                this.logicalWidth = 480;
+                this.logicalHeight = 320;
+                this.groundHeight = 56;
+                this.groundY = this.logicalHeight - this.groundHeight;
+                this.scale = 1;
+
+                // Persistent High Score & Best Distance
+                this.highScore = 0;
+                this.bestDist = 0;
+                try {
+                    this.highScore = parseInt(localStorage.getItem('parkour_runner_highscore') || '0', 10) || 0;
+                    this.bestDist = parseInt(localStorage.getItem('parkour_runner_bestdist') || '0', 10) || 0;
+                } catch (e) {}
+
+                this.state = 'START'; // 'START' | 'PLAYING' | 'DYING' | 'GAMEOVER'
+                this.deathReason = 'TIME UP!';
+
+                // HUD Elements
+                this.elScore = document.getElementById('hud-score');
+                this.elCoins = document.getElementById('hud-coins');
+                this.elPink = document.getElementById('hud-pink');
+                this.elPower = document.getElementById('hud-power');
+                this.elTime = document.getElementById('hud-time');
+                this.elWorld = document.getElementById('hud-world');
+                this.elStartOverlay = document.getElementById('start-overlay');
+                this.elGameOverOverlay = document.getElementById('gameover-overlay');
+                this.elMuteBtn = document.getElementById('mute-btn');
+                this.elSoundOn = document.getElementById('icon-sound-on');
+                this.elSoundOff = document.getElementById('icon-sound-off');
+
+                this.spriteCache = {};
+                this.buildSpriteCache();
+                this.syncMuteUI();
+
+                this.handleResize();
+                this.resetCourse();
+
+                window.addEventListener('resize', () => this.handleResize());
+                window.addEventListener('orientationchange', () => {
+                    setTimeout(() => this.handleResize(), 120);
+                });
+
+                this.bindInputs();
+
+                this.lastTimestamp = performance.now();
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+
+            buildSpriteCache() {
+                Object.keys(SPRITES).forEach(key => {
+                    const rows = SPRITES[key];
+                    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]) return;
+                    const h = rows.length;
+                    const w = rows[0].length;
+
+                    // Trim transparent bottom rows (except heroVault which rotates around its center)
+                    // so every grounded/running/sliding/pushing frame's boots sit strictly flush at y + h!
+                    let effectiveH = h;
+                    if (key !== 'heroVault') {
+                        while (effectiveH > 1 && typeof rows[effectiveH - 1] === 'string' && !/[A-Z]/.test(rows[effectiveH - 1])) {
+                            effectiveH--;
+                        }
+                    }
+
+                    const off = document.createElement('canvas');
+                    off.width = w;
+                    off.height = effectiveH;
+                    const octx = off.getContext('2d');
+                    if (!octx) return;
+                    for (let r = 0; r < effectiveH; r++) {
+                        const rowStr = rows[r] || '';
+                        for (let c = 0; c < w; c++) {
+                            const ch = rowStr[c];
+                            if (ch && PALETTE[ch]) {
+                                octx.fillStyle = PALETTE[ch];
+                                octx.fillRect(c, r, 1, 1);
+                            }
+                        }
+                    }
+                    this.spriteCache[key] = off;
+                });
+            }
+
+            handleResize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 3);
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+
+                const isLandscape = vw > vh;
+                const targetLogicalHeight = isLandscape ? 286 : 392;
+
+                this.scale = vh / targetLogicalHeight;
+                this.logicalHeight = targetLogicalHeight;
+                this.logicalWidth = Math.ceil(vw / this.scale);
+
+                const oldGroundY = this.groundY;
+                this.groundHeight = isLandscape ? 48 : 64;
+                this.groundY = this.logicalHeight - this.groundHeight;
+                const deltaY = this.groundY - oldGroundY;
+
+                if (this.player && Number.isFinite(deltaY) && deltaY !== 0) {
+                    this.player.y += deltaY;
+                    this.solids.forEach(s => { s.y += deltaY; if (s.baseY !== undefined) s.baseY += deltaY; });
+                    this.coins.forEach(c => c.y += deltaY);
+                    this.enemies.forEach(e => e.y += deltaY);
+                    this.mushrooms.forEach(m => { m.y += deltaY; m.sproutTargetY += deltaY; });
+                    this.pads.forEach(pd => pd.y += deltaY);
+                    this.flags.forEach(fl => fl.y += deltaY);
+                    this.decorations.forEach(d => d.y = this.groundY);
+                }
+
+                this.canvas.width = Math.floor(vw * dpr);
+                this.canvas.height = Math.floor(vh * dpr);
+                this.ctx.setTransform(dpr * this.scale, 0, 0, dpr * this.scale, 0, 0);
+                this.ctx.imageSmoothingEnabled = false;
+            }
+
+            resetCourse() {
+                this.animTime = 0;
+                this.timeRemaining = 60.0;      // 60s starting timer (+25s per checkpoint flag!)
+                this.maxWorldX = 0;
+                this.bonusScore = 0;
+                this.coinCount = 0;
+                this.pinkCoinCount = 0;
+                this.sectorCount = 1;
+
+                // Player Parkour + Power-Up State
+                this.player = {
+                    x: 56,
+                    y: this.groundY - this.SMALL_H,
+                    w: this.SMALL_W,
+                    h: this.SMALL_H,
+                    isSuper: false,             // Small initially; grows to Super when grabbing Mushroom!
+                    transformTimer: 0,          // Classic NES flickering grow/shrink visual transition
+                    invulnTimer: 0,             // ~2.0s blinking i-frames after shrinking on a Spiny!
+                    vx: 0,
+                    vy: 0,
+                    dir: 1,
+                    runSpeed: 162,
+                    grounded: true,
+                    blockedByWall: false,
+                    wallSlideSide: 0,
+                    coyoteTimer: 0,
+                    wallCoyoteTimer: 0,
+                    lastWallSide: 0,
+                    jumpBufferTimer: 0,
+                    jumpHeld: false,
+                    jumpHoldTimer: 0,
+                    vaultTimer: 0,
+                    vaultTargetEnemy: null,
+                    vaultSpinAngle: 0,
+                    airSpinUsed: false,
+                    airSpinTimer: 0,
+                    runCycle: 0,
+                    deadTimer: 0
+                };
+
+                this.camera = {
+                    x: 0,
+                    y: 0,
+                    leftBarrierX: -20
+                };
+
+                // World Collections
+                this.pits = [];
+                this.solids = [];               // { x, y, baseY, w, h, kind, item: 'mushroom'|'coin'|null, bumpOffset }
+                this.coins = [];
+                this.mushrooms = [];            // { x, y, w, h, vx, vy, sprouting, sproutTargetY, collected }
+                this.enemies = [];              // { x, y, w, h, vx, type: 'goomba'|'spiny', squashed, flipped, flipVy, squashTimer, minX, maxX }
+                this.pads = [];
+                this.flags = [];
+                this.popups = [];
+                this.particles = [];
+                this.clouds = [];
+                this.decorations = [];
+
+                // Left starting safe boundary pipe
+                this.solids.push({
+                    x: -38,
+                    y: this.groundY - 140,
+                    baseY: this.groundY - 140,
+                    w: 38,
+                    h: 140,
+                    kind: 'pipe',
+                    bumpOffset: 0
+                });
+
+                this.nextChunkX = 200;
+                this.chunksSpawned = 0;
+                this.seedSceneryUpTo(1200);
+                this.spawnOpeningShowcase();    // Handcrafted opening stretch: Vault -> Guaranteed Mushroom [?] -> Spiny!
+                this.ensureWorldGenerated();
+                this.updateHUD();
+            }
+
+            seedSceneryUpTo(targetX) {
+                let lastCloudX = this.clouds.length ? this.clouds[this.clouds.length - 1].x : 20;
+                while (lastCloudX < targetX) {
+                    lastCloudX += 110 + Math.random() * 80;
+                    this.clouds.push({
+                        x: lastCloudX,
+                        y: 18 + Math.random() * 95,
+                        size: Math.random() > 0.45 ? 2 : 1
+                    });
+                }
+
+                let lastDecoX = this.decorations.length ? this.decorations[this.decorations.length - 1].x : 30;
+                while (lastDecoX < targetX) {
+                    lastDecoX += 95 + Math.random() * 75;
+                    this.decorations.push({
+                        x: lastDecoX,
+                        y: this.groundY,
+                        type: Math.random() > 0.48 ? 'hill' : 'bush',
+                        size: Math.floor(Math.random() * 2) + 1
+                    });
+                }
+            }
+
+            /**
+             * ============================================================================
+             * 5. HANDCRAFTED OPENING + PROCEDURAL LEVEL ARCHITECTURE
+             * ============================================================================
+             */
+            spawnOpeningShowcase() {
+                const x = this.nextChunkX;
+                const gY = this.groundY;
+                const T = this.TILE;
+
+                // 1. Low 1-tile block + roaming Goomba (immediate auto-vault & Vault-Boost demo)
+                this.addBlock(x + 15, gY - T, 'hardblock');
+                this.coins.push({ x: x + 28, y: gY - T - 20, r: 7, pink: false, collected: false });
+
+                this.enemies.push({
+                    x: x + 95, y: gY - 24, w: 24, h: 24, vx: -30,
+                    type: 'goomba', squashed: false, flipped: false, flipVy: 0, squashTimer: 0,
+                    minX: x + 55, maxX: x + 145
+                });
+
+                // 2. GUARANTEED MUSHROOM [?] BLOCK! Easy jump height (2.75 tiles above ground)
+                const qRowX = x + 180;
+                const qRowY = gY - Math.round(2.75 * T);
+                this.addBlock(qRowX, qRowY, 'brick');
+                this.addBlock(qRowX + T, qRowY, 'question', 'mushroom'); // <-- GUARANTEED SUPER MUSHROOM!
+                this.addBlock(qRowX + 2 * T, qRowY, 'brick');
+
+                // Guiding coin right below the Mushroom [?] block to invite a jump!
+                this.coins.push({ x: qRowX + T + 13, y: gY - 40, r: 7, pink: false, collected: false });
+
+                // Short safe pipe so the sprouted Mushroom rebounds back toward the player if missed initially!
+                this.addPipe(x + 318, 1.5);
+
+                // 3. OVERHEAD BRICK-SMASH TEST CLUSTER right after grabbing the Super Mushroom!
+                const smashX = x + 382;
+                const smashY = gY - Math.round(2.85 * T);
+                this.addBlock(smashX, smashY, 'brick');
+                this.addBlock(smashX + T, smashY, 'brick');
+                this.addBlock(smashX + 2 * T, smashY, 'question', 'coin');
+                this.addBlock(smashX + 3 * T, smashY, 'brick');
+                // Coins above the breakable bricks to reward smashing through!
+                this.coins.push({ x: smashX + 13, y: smashY - 22, r: 7, pink: false, collected: false });
+                this.coins.push({ x: smashX + T + 13, y: smashY - 24, r: 9, pink: true, collected: false });
+
+                // 4. PATROLLING SPINY ("SPIKEY GUY") right after the brick cluster!
+                // Players who grew Super can test surviving/landing on the Spiny!
+                this.enemies.push({
+                    x: x + 535, y: gY - 22, w: 25, h: 22, vx: -32,
+                    type: 'spiny', squashed: false, flipped: false, flipVy: 0, squashTimer: 0,
+                    minX: x + 490, maxX: x + 605
+                });
+                // Optional coin arc above Spiny if player chooses to jump clear
+                this.addCoinArc(x + 510, gY - 3.0 * T, 4, 22, 14, true);
+
+                this.nextChunkX = x + 650;
+                this.chunksSpawned = 1;
+            }
+
+            ensureWorldGenerated() {
+                const horizon = this.camera.x + this.logicalWidth + 540;
+                while (this.nextChunkX < horizon) {
+                    this.spawnCourseChunk();
+                }
+                this.seedSceneryUpTo(horizon + 300);
+
+                const pruneX = this.camera.x - 560;
+                this.camera.leftBarrierX = Math.max(this.camera.leftBarrierX, pruneX + 80);
+
+                this.solids = this.solids.filter(s => s.x + s.w > pruneX || s.x === -38);
+                this.pits = this.pits.filter(p => p.x + p.w > pruneX);
+                this.coins = this.coins.filter(c => !c.collected && c.x > pruneX);
+                this.mushrooms = this.mushrooms.filter(m => !m.collected && m.x + m.w > pruneX && m.y < this.groundY + 90);
+                this.enemies = this.enemies.filter(e => e.x + e.w > pruneX && e.y < this.groundY + 110);
+                this.pads = this.pads.filter(pd => pd.x + pd.w > pruneX);
+                this.flags = this.flags.filter(fl => fl.x + 40 > pruneX);
+                this.clouds = this.clouds.filter(c => c.x > pruneX - 200);
+                this.decorations = this.decorations.filter(d => d.x > pruneX - 200);
+            }
+
+            addBlock(x, y, kind = 'brick', forcedItem = null) {
+                const T = this.TILE;
+                let item = null;
+                if (kind === 'question') {
+                    // ~42% of procedural [?] blocks hold a Super Mushroom!
+                    item = forcedItem || (Math.random() < 0.42 ? 'mushroom' : 'coin');
+                }
+                this.solids.push({
+                    x,
+                    y,
+                    baseY: y,
+                    w: T,
+                    h: T,
+                    kind,
+                    item,
+                    bumpOffset: 0
+                });
+            }
+
+            addPipe(x, heightTiles) {
+                const h = Math.round(heightTiles * this.TILE);
+                this.solids.push({
+                    x,
+                    y: this.groundY - h,
+                    baseY: this.groundY - h,
+                    w: 38,
+                    h,
+                    kind: 'pipe',
+                    item: null,
+                    bumpOffset: 0
+                });
+            }
+
+            addTowerWall(x, bottomY, tilesHigh, kind = 'hardblock') {
+                const T = this.TILE;
+                const totalH = tilesHigh * T;
+                this.solids.push({
+                    x,
+                    y: bottomY - totalH,
+                    baseY: bottomY - totalH,
+                    w: T,
+                    h: totalH,
+                    kind: 'tower',
+                    subKind: kind,
+                    tilesHigh,
+                    item: null,
+                    bumpOffset: 0
+                });
+            }
+
+            addCoinArc(startX, peakY, count, spacingX, archH, pinkMiddle = false) {
+                for (let i = 0; i < count; i++) {
+                    const norm = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
+                    const cy = peakY + (norm * norm) * archH;
+                    const isPink = pinkMiddle && i === Math.floor(count / 2);
+                    this.coins.push({
+                        x: startX + i * spacingX,
+                        y: cy,
+                        r: isPink ? 8 : 7,
+                        pink: isPink,
+                        collected: false
+                    });
+                }
+            }
+
+            addRightArrowPad(x, y) {
+                this.pads.push({ x, y: y - 10, w: 30, h: 10, cooldown: 0 });
+            }
+
+            spawnCourseChunk() {
+                this.chunksSpawned++;
+                const x = this.nextChunkX;
+                const gY = this.groundY;
+                const T = this.TILE;
+
+                // Every 4 chunks, place a Checkpoint Flag (+25s Time Bonus + Power-Up [?] Block!)
+                if (this.chunksSpawned > 1 && this.chunksSpawned % 4 === 0) {
+                    this.flags.push({
+                        x: x + 45,
+                        y: gY - 108,
+                        h: 108,
+                        triggered: false
+                    });
+                    // Accessible [?] blocks right after checkpoint (high chance of Mushroom!)
+                    const qY = gY - Math.round(2.85 * T);
+                    this.addBlock(x + 98, qY, 'question');
+                    this.addBlock(x + 98 + T, qY, 'brick');
+                    this.addBlock(x + 98 + 2 * T, qY, 'question', 'mushroom');
+                    this.addRightArrowPad(x + 12, gY);
+                    this.nextChunkX = x + 235;
+                    return;
+                }
+
+                const setPiece = Math.floor(Math.random() * 6);
+
+                switch (setPiece) {
+                    case 0: {
+                        // SET-PIECE 1: Auto-Vault Hurdles + Goombas + Overhead [?] Trio
+                        this.addBlock(x + 28, gY - T, 'hardblock');
+                        this.coins.push({ x: x + 41, y: gY - T - 22, r: 7, pink: false, collected: false });
+                        this.coins.push({ x: x + 82, y: gY - 4.3 * T, r: 9, pink: true, collected: false });
+
+                        this.enemies.push({
+                            x: x + 135, y: gY - 24, w: 24, h: 24, vx: -32,
+                            type: 'goomba', squashed: false, squashTimer: 0,
+                            minX: x + 75, maxX: x + 220
+                        });
+                        this.enemies.push({
+                            x: x + 185, y: gY - 24, w: 24, h: 24, vx: -32,
+                            type: 'goomba', squashed: false, squashTimer: 0,
+                            minX: x + 95, maxX: x + 235
+                        });
+
+                        // Overhead [?] row with ample clearance for Super Hero (2.9 tiles high)
+                        const rowY = gY - Math.round(2.95 * T);
+                        this.addBlock(x + 120, rowY, 'brick');
+                        this.addBlock(x + 120 + T, rowY, 'question');
+                        this.addBlock(x + 120 + 2 * T, rowY, 'brick');
+
+                        this.addBlock(x + 252, gY - T, 'hardblock');
+                        this.nextChunkX = x + 325;
+                        break;
+                    }
+
+                    case 1: {
+                        // SET-PIECE 2: Twin Wall-Jump Chimney Shaft!
+                        // Left floating wall starts 2.4 tiles above ground so both Small AND Super Hero run smoothly underneath!
+                        this.addRightArrowPad(x + 8, gY);
+
+                        const leftWallX = x + 58;
+                        this.addTowerWall(leftWallX, gY - Math.round(2.45 * T), 4, 'hardblock');
+
+                        const rightWallX = x + 150;
+                        this.addTowerWall(rightWallX, gY, 5, 'hardblock');
+
+                        this.coins.push({ x: rightWallX - 14, y: gY - 2.0 * T, r: 7, pink: false, collected: false });
+                        this.coins.push({ x: leftWallX + T + 14, y: gY - 3.4 * T, r: 7, pink: false, collected: false });
+                        this.coins.push({ x: rightWallX - 14, y: gY - 4.7 * T, r: 9, pink: true, collected: false });
+                        this.coins.push({ x: rightWallX + 13, y: gY - 6.0 * T, r: 7, pink: false, collected: false });
+
+                        this.addRightArrowPad(x + 62, gY);
+                        this.nextChunkX = x + 240;
+                        break;
+                    }
+
+                    case 2: {
+                        // SET-PIECE 3: Stepping Green Warp Pipes + Mushroom [?] + Spiny Valley
+                        this.addPipe(x + 28, 1.7);
+                        this.addBlock(x + 88, gY - Math.round(2.85 * T), 'question');
+
+                        this.enemies.push({
+                            x: x + 120, y: gY - 22, w: 25, h: 22, vx: -34,
+                            type: 'spiny', squashed: false, squashTimer: 0,
+                            minX: x + 74, maxX: x + 166
+                        });
+
+                        this.addPipe(x + 174, 3.0);
+                        this.coins.push({ x: x + 193, y: gY - 4.1 * T, r: 9, pink: true, collected: false });
+                        this.addRightArrowPad(x + 76, gY);
+
+                        this.nextChunkX = x + 265;
+                        break;
+                    }
+
+                    case 3: {
+                        // SET-PIECE 4: Bottomless Pit Leap + Mid-Air Spin Pink Coin + [?] Block Deck
+                        const pitX = x + 45;
+                        const pitW = 72;
+                        this.pits.push({ x: pitX, w: pitW });
+                        this.addCoinArc(pitX - 4, gY - 2.7 * T, 5, 20, 18, true);
+
+                        // Elevated deck after pit (2.8 tiles high so Super Hero walks cleanly underneath!)
+                        const deckY = gY - Math.round(2.85 * T);
+                        for (let i = 0; i < 4; i++) {
+                            this.addBlock(pitX + pitW + 30 + i * T, deckY, i % 2 === 1 ? 'question' : 'brick');
+                        }
+
+                        // Ground Goomba + Spiny pair underneath/past deck
+                        this.enemies.push({
+                            x: pitX + pitW + 65, y: gY - 24, w: 24, h: 24, vx: -35,
+                            type: 'goomba', squashed: false, squashTimer: 0,
+                            minX: pitX + pitW + 18, maxX: pitX + pitW + 145
+                        });
+
+                        this.nextChunkX = pitX + pitW + 188;
+                        break;
+                    }
+
+                    case 4: {
+                        // SET-PIECE 5: Pipe + High Overhang Wall-Kick Bonus Balcony with Mushroom [?]
+                        this.addPipe(x + 36, 1.7);
+
+                        const balcY = gY - Math.round(4.4 * T);
+                        for (let i = 0; i < 3; i++) {
+                            this.addBlock(x + 28 + i * T, balcY, i === 1 ? 'question' : 'brick', i === 1 ? 'mushroom' : null);
+                        }
+                        this.coins.push({ x: x + 54, y: gY - 5.6 * T, r: 9, pink: true, collected: false });
+
+                        this.addPipe(x + 152, 3.8);
+                        this.addRightArrowPad(x + 92, gY);
+
+                        this.nextChunkX = x + 248;
+                        break;
+                    }
+
+                    case 5: {
+                        // SET-PIECE 6: [?] Power-Up Prep -> Double Spiny Gauntlet with Vault Launchpad
+                        this.addBlock(x + 24, gY - Math.round(2.8 * T), 'question');
+                        this.addBlock(x + 76, gY - T, 'hardblock');
+                        this.addCoinArc(x + 94, gY - 3.2 * T, 4, 24, 16, true);
+
+                        this.enemies.push({
+                            x: x + 135, y: gY - 22, w: 25, h: 22, vx: -30,
+                            type: 'spiny', squashed: false, squashTimer: 0,
+                            minX: x + 108, maxX: x + 210
+                        });
+
+                        this.addBlock(x + 225, gY - T, 'hardblock');
+                        this.nextChunkX = x + 295;
+                        break;
+                    }
+                }
+            }
+
+            /**
+             * ============================================================================
+             * 6. INPUT CONTROLS (Tap, Hold, Vault-Boost, Wall-Kick & Midair Spin)
+             * ============================================================================
+             */
+            bindInputs() {
+                const startBtn = document.getElementById('start-btn');
+                const restartBtn = document.getElementById('restart-btn');
+                const quickRestartBtn = document.getElementById('quick-restart-btn');
+
+                let lastActionButtonTime = 0;
+                let lastGlobalPressTime = 0;
+                let isTouchDeviceActive = false;
+
+                // Helper to bind crisp, deduplicated touchstart + pointerdown + click on UI buttons
+                const bindImmediateButton = (btn, handler) => {
+                    if (!btn) return;
+                    const invoke = (e) => {
+                        e.stopPropagation();
+                        if (e.type === 'touchstart' && e.cancelable) {
+                            e.preventDefault();
+                        }
+                        const now = performance.now();
+                        if (now - lastActionButtonTime < 180) return;
+                        lastActionButtonTime = now;
+                        this.audio.unlock();
+                        handler();
+                    };
+                    btn.addEventListener('touchstart', invoke, { passive: false });
+                    btn.addEventListener('pointerdown', invoke);
+                    btn.addEventListener('click', invoke);
+                };
+
+                bindImmediateButton(this.elMuteBtn, () => {
+                    this.audio.toggleMute();
+                    this.syncMuteUI();
+                });
+
+                bindImmediateButton(quickRestartBtn, () => {
+                    this.startGame();
+                });
+
+                bindImmediateButton(startBtn, () => {
+                    if (this.state === 'START') {
+                        this.startGame();
+                    }
+                });
+
+                bindImmediateButton(restartBtn, () => {
+                    if (this.state === 'GAMEOVER') {
+                        this.startGame();
+                    }
+                });
+
+                // Unified global screen press handler (works anywhere on canvas, Start card, or Game Over card)
+                const triggerScreenPress = () => {
+                    const now = performance.now();
+                    if (now - lastGlobalPressTime < 35) return;
+                    lastGlobalPressTime = now;
+
+                    this.audio.unlock();
+
+                    if (this.state === 'START') {
+                        this.startGame();
+                        return;
+                    }
+                    if (this.state === 'GAMEOVER') {
+                        if ((this.gameOverElapsed || 0) > 0.35) {
+                            this.startGame();
+                        }
+                        return;
+                    }
+                    if (this.state === 'PLAYING') {
+                        this.handleTapDown();
+                    }
+                };
+
+                const triggerScreenRelease = () => {
+                    if (this.state === 'PLAYING') {
+                        this.handleTapUp();
+                    }
+                };
+
+                const isHudControlTarget = (target) => {
+                    return Boolean(target && typeof target.closest === 'function' && target.closest('.hud-controls'));
+                };
+
+                // 1. Primary iOS Safari & PWA Touch Listeners
+                window.addEventListener('touchstart', (e) => {
+                    isTouchDeviceActive = true;
+                    if (isHudControlTarget(e.target)) return;
+                    if (e.cancelable) e.preventDefault();
+                    triggerScreenPress();
+                }, { passive: false });
+
+                window.addEventListener('touchend', (e) => {
+                    if (e.touches && e.touches.length === 0) {
+                        triggerScreenRelease();
+                    }
+                }, { passive: false });
+
+                window.addEventListener('touchcancel', () => {
+                    triggerScreenRelease();
+                }, { passive: false });
+
+                // 2. Pointer Events (Pen / Desktop / Hybrid devices; skips touch if touchstart already handled it)
+                window.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType === 'touch' || isTouchDeviceActive) return;
+                    if (e.button !== undefined && e.button !== 0) return;
+                    if (isHudControlTarget(e.target)) return;
+                    triggerScreenPress();
+                });
+
+                window.addEventListener('pointerup', (e) => {
+                    if (e.pointerType === 'touch' || isTouchDeviceActive) return;
+                    triggerScreenRelease();
+                });
+
+                window.addEventListener('pointercancel', (e) => {
+                    if (e.pointerType === 'touch' || isTouchDeviceActive) return;
+                    triggerScreenRelease();
+                });
+
+                // 3. Fallback Mouse Listeners for older desktop browsers without PointerEvent
+                if (!window.PointerEvent) {
+                    window.addEventListener('mousedown', (e) => {
+                        if (isTouchDeviceActive || e.button !== 0) return;
+                        if (isHudControlTarget(e.target)) return;
+                        triggerScreenPress();
+                    });
+                    window.addEventListener('mouseup', () => {
+                        if (isTouchDeviceActive) return;
+                        triggerScreenRelease();
+                    });
+                }
+
+                // 4. Keyboard Controls (Space / Up / W / R / M)
+                window.addEventListener('keydown', (e) => {
+                    if (e.code === 'KeyM') {
+                        this.audio.unlock();
+                        this.audio.toggleMute();
+                        this.syncMuteUI();
+                        return;
+                    }
+                    if (e.code === 'KeyR') {
+                        this.audio.unlock();
+                        this.startGame();
+                        return;
+                    }
+                    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                        e.preventDefault();
+                        if (e.repeat) return;
+                        triggerScreenPress();
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                        triggerScreenRelease();
+                    }
+                });
+            }
+
+            syncMuteUI() {
+                if (this.audio.muted) {
+                    this.elMuteBtn.classList.add('muted');
+                    this.elSoundOn.style.display = 'none';
+                    this.elSoundOff.style.display = 'block';
+                } else {
+                    this.elMuteBtn.classList.remove('muted');
+                    this.elSoundOn.style.display = 'block';
+                    this.elSoundOff.style.display = 'none';
+                }
+            }
+
+            handleTapDown() {
+                const p = this.player;
+                p.jumpHeld = true;
+
+                // 1. VAULT BOOST JUMP!
+                if (p.vaultTimer > 0) {
+                    p.vaultTimer = 0;
+                    p.vy = -448;
+                    p.grounded = false;
+                    p.jumpHoldTimer = 0.16;
+                    p.airSpinUsed = false;
+
+                    if (p.vaultTargetEnemy && !p.vaultTargetEnemy.squashed) {
+                        p.vaultTargetEnemy.squashed = true;
+                        p.vaultTargetEnemy.squashTimer = 0.35;
+                        this.coinCount += 2;
+                        this.bonusScore += 250;
+                        this.audio.playCoin(false);
+                        this.addPopup(p.x + 10, p.y - 12, 'VAULT +250!', '#fbd000');
+                    } else {
+                        this.bonusScore += 100;
+                        this.addPopup(p.x + 10, p.y - 12, 'BOOST!', '#80e27e');
+                    }
+                    p.vaultTargetEnemy = null;
+                    this.audio.playWallKick();
+                    this.spawnDustBurst(p.x + p.w / 2, p.y + p.h, 6, '#fbd000');
+                    return;
+                }
+
+                // 2. WALL JUMP!
+                if (!p.grounded && (p.wallSlideSide !== 0 || p.wallCoyoteTimer > 0)) {
+                    const wallSide = p.wallSlideSide !== 0 ? p.wallSlideSide : p.lastWallSide;
+                    p.dir = -wallSide;
+                    p.vx = p.dir * (p.runSpeed * 1.08);
+                    p.vy = -430;
+                    p.wallSlideSide = 0;
+                    p.wallCoyoteTimer = 0;
+                    p.jumpBufferTimer = 0;
+                    p.jumpHoldTimer = 0.15;
+                    p.airSpinUsed = false;
+                    p.x += p.dir * 3;
+                    this.audio.playWallKick();
+                    this.spawnDustBurst(wallSide > 0 ? p.x + p.w : p.x, p.y + p.h * 0.5, 6, '#ffffff');
+                    this.addPopup(p.x + 10, p.y - 8, 'WALL KICK!', '#ff9ce3');
+                    return;
+                }
+
+                // 3. STANDARD GROUND / COYOTE JUMP
+                if (p.grounded || p.coyoteTimer > 0) {
+                    this.executeStandardJump();
+                    return;
+                }
+
+                // 4. MID-AIR SPIN TWIRL!
+                if (!p.grounded && !p.airSpinUsed && p.vy > -140) {
+                    p.airSpinUsed = true;
+                    p.airSpinTimer = 0.22;
+                    p.vy = Math.min(p.vy, -100);
+                    p.vx = p.dir * (p.runSpeed * 1.15);
+                    this.audio.playAirSpin();
+                    this.spawnDustBurst(p.x + p.w / 2, p.y + p.h, 5, '#ffffff');
+                }
+
+                p.jumpBufferTimer = 0.11;
+            }
+
+            handleTapUp() {
+                const p = this.player;
+                p.jumpHeld = false;
+                if (p.vy < -180 && p.vaultTimer <= 0) {
+                    p.vy *= 0.52;
+                }
+            }
+
+            executeStandardJump() {
+                const p = this.player;
+                p.vy = -425;
+                p.grounded = false;
+                p.coyoteTimer = 0;
+                p.jumpBufferTimer = 0;
+                p.jumpHoldTimer = 0.17;
+                p.airSpinUsed = false;
+                this.audio.playJump(p.isSuper);
+                this.spawnDustBurst(p.x + p.w / 2, p.y + p.h, 4, '#ffffff');
+            }
+
+            triggerAutoVault(obstacleTopY, targetEnemy = null) {
+                const p = this.player;
+                p.vaultTimer = 0.26;
+                p.vaultTargetEnemy = targetEnemy;
+                p.vaultSpinAngle = 0;
+                const neededClearance = (p.y + p.h) - obstacleTopY;
+                p.vy = neededClearance > 14 ? -280 : -240;
+                p.grounded = false;
+                p.blockedByWall = false;
+                p.airSpinUsed = false;
+                this.audio.playVault();
+                this.spawnDustBurst(p.x + p.w / 2, p.y + p.h, 4, '#ffe082');
+            }
+
+            /**
+             * ============================================================================
+             * 7. SUPER MUSHROOM SPAWNING, POWER-UP GROW & SPINY POWER-DOWN SHRINK
+             * ============================================================================
+             */
+            spawnMushroomFromBlock(block) {
+                const mw = 22;
+                const mh = 22;
+                this.audio.playMushroomSprout();
+                this.mushrooms.push({
+                    x: block.x + (block.w - mw) / 2,
+                    y: block.baseY + 2,                 // Starts tucked inside the [?] block
+                    sproutTargetY: block.baseY - mh,    // Rises smoothly to sit right on top!
+                    w: mw,
+                    h: mh,
+                    vx: 76 * (this.player.dir || 1),    // Slides forward in runner's direction
+                    vy: 0,
+                    sprouting: true,
+                    collected: false
+                });
+            }
+
+            collectMushroom(m) {
+                if (m.collected) return;
+                m.collected = true;
+                const p = this.player;
+
+                this.audio.playPowerUp();
+                this.spawnDustBurst(m.x + m.w / 2, m.y + m.h / 2, 10, '#fbd000');
+                this.spawnDustBurst(m.x + m.w / 2, m.y + m.h / 2, 6, '#ff5252');
+
+                if (!p.isSuper) {
+                    // Grow from Small (20x28) -> Super (22x42), shifting y UPWARD so feet never clip into ground!
+                    const bottomY = p.y + p.h;
+                    p.isSuper = true;
+                    p.w = this.SUPER_W;
+                    p.h = this.SUPER_H;
+                    p.y = bottomY - p.h;
+                    p.transformTimer = 0.55;
+                    this.bonusScore += 1000;
+                    this.addPopup(p.x + 11, p.y - 10, 'SUPER! +1000', '#fbd000');
+                } else {
+                    // Already Super: award +5 Coins & +1000 Bonus!
+                    this.coinCount += 5;
+                    this.bonusScore += 1000;
+                    this.addPopup(p.x + 11, p.y - 10, '+5 COINS! +1000', '#80e27e');
+                }
+            }
+
+            shrinkSuperHeroFromSpiny(spiny) {
+                const p = this.player;
+                const bottomY = p.y + p.h;
+
+                // Shrink back to Small (20x28), keeping feet clean
+                p.isSuper = false;
+                p.w = this.SMALL_W;
+                p.h = this.SMALL_H;
+                p.y = bottomY - p.h;
+
+                // Grant ~2.0s of blinking Invincibility Frames (i-frames) + classic transition flash!
+                p.invulnTimer = 2.1;
+                p.transformTimer = 0.45;
+
+                // Forgiving upward hop so landing on top of a Spiny bounces you safely clear!
+                p.vy = -325;
+                p.grounded = false;
+                p.airSpinUsed = false;
+
+                this.audio.playPowerDown();
+                this.spawnDustBurst(p.x + p.w / 2, p.y + p.h / 2, 10, '#ffffff');
+                this.spawnDustBurst(spiny.x + spiny.w / 2, spiny.y, 6, '#ff8a80');
+                this.addPopup(p.x + 10, p.y - 12, 'SHRUNK!', '#ff8a80');
+            }
+
+            updateMushrooms(dt) {
+                for (let i = 0; i < this.mushrooms.length; i++) {
+                    const m = this.mushrooms[i];
+                    if (m.collected) continue;
+
+                    // 1. Smooth sprout animation rising out of [?] block
+                    if (m.sprouting) {
+                        m.y -= 52 * dt;
+                        if (m.y <= m.sproutTargetY) {
+                            m.y = m.sproutTargetY;
+                            m.sprouting = false;
+                        }
+                        continue;
+                    }
+
+                    // 2. Horizontal sliding & reversing off pipes/walls
+                    m.x += m.vx * dt;
+                    for (let sIdx = 0; sIdx < this.solids.length; sIdx++) {
+                        const s = this.solids[sIdx];
+                        if (m.y + m.h <= s.baseY + 3 || m.y >= s.baseY + s.h - 2) continue;
+                        if (m.x + m.w > s.x && m.x < s.x + s.w) {
+                            if (m.vx > 0) {
+                                m.x = s.x - m.w;
+                                m.vx = -Math.abs(m.vx);
+                            } else {
+                                m.x = s.x + s.w;
+                                m.vx = Math.abs(m.vx);
+                            }
+                        }
+                    }
+
+                    // 3. Gravity & landing on blocks/ground (falls off ledges cleanly!)
+                    const prevBottom = m.y + m.h;
+                    m.vy = Math.min(540, m.vy + 1250 * dt);
+                    m.y += m.vy * dt;
+
+                    const overPit = this.isOverPit(m.x + 3, m.x + m.w - 3);
+                    if (!overPit && m.vy >= 0 && prevBottom <= this.groundY + 10 && m.y + m.h >= this.groundY) {
+                        m.y = this.groundY - m.h;
+                        m.vy = 0;
+                    }
+
+                    for (let sIdx = 0; sIdx < this.solids.length; sIdx++) {
+                        const s = this.solids[sIdx];
+                        if (m.x + m.w - 2 <= s.x || m.x + 2 >= s.x + s.w) continue;
+                        if (m.vy >= 0 && prevBottom <= s.baseY + 10 && m.y + m.h >= s.baseY) {
+                            m.y = s.baseY - m.h;
+                            m.vy = 0;
+                        }
+                    }
+                }
+            }
+
+            spawnDustBurst(x, y, count, color) {
+                for (let i = 0; i < count; i++) {
+                    this.particles.push({
+                        type: 'dust',
+                        x: x + (Math.random() - 0.5) * 10,
+                        y: y + (Math.random() - 0.5) * 8,
+                        vx: (Math.random() - 0.5) * 80,
+                        vy: -25 - Math.random() * 65,
+                        size: 3 + Math.floor(Math.random() * 3),
+                        color,
+                        life: 0.28 + Math.random() * 0.16
+                    });
+                }
+            }
+
+            addPopup(x, y, text, color = '#ffffff') {
+                this.popups.push({ x, y, vy: -42, text, color, life: 0.85 });
+            }
+
+            startGame() {
+                this.resetCourse();
+                this.state = 'PLAYING';
+                this.gameOverElapsed = 0;
+                this.elStartOverlay.classList.add('hidden');
+                this.elGameOverOverlay.classList.add('hidden');
+            }
+
+            triggerDeath(reason = 'FELL IN PIT!') {
+                if (this.state !== 'PLAYING') return;
+                this.deathReason = reason;
+                this.state = 'DYING';
+                this.player.vy = -365;
+                this.player.deadTimer = 0;
+                this.audio.playGameOver();
+            }
+
+            finishGameOver() {
+                this.state = 'GAMEOVER';
+                this.gameOverElapsed = 0;
+
+                const totalScore = this.getTotalScore();
+                const distMeters = Math.max(0, Math.floor((this.maxWorldX - 56) / 16));
+                let isNewRecord = false;
+                if (totalScore > this.highScore) {
+                    this.highScore = totalScore;
+                    isNewRecord = true;
+                    try {
+                        localStorage.setItem('parkour_runner_highscore', String(this.highScore));
+                    } catch (e) {}
+                }
+                if (distMeters > this.bestDist) {
+                    this.bestDist = distMeters;
+                    try {
+                        localStorage.setItem('parkour_runner_bestdist', String(this.bestDist));
+                    } catch (e) {}
+                }
+
+                document.getElementById('gameover-reason').textContent = this.deathReason;
+                document.getElementById('final-score').textContent = String(totalScore).padStart(6, '0');
+                document.getElementById('final-best').textContent = String(this.highScore).padStart(6, '0');
+                document.getElementById('final-coins').textContent = `${String(this.coinCount).padStart(2, '0')} / ${this.pinkCoinCount}`;
+                document.getElementById('final-dist').textContent = `${this.bestDist}m`;
+
+                const badge = document.getElementById('new-record');
+                if (isNewRecord && totalScore > 0) badge.classList.add('visible');
+                else badge.classList.remove('visible');
+
+                this.elGameOverOverlay.classList.remove('hidden');
+            }
+
+            getTotalScore() {
+                return Math.floor(this.maxWorldX * 0.5) + this.bonusScore + (this.pinkCoinCount * 500);
+            }
+
+            updateHUD() {
+                const score = this.getTotalScore();
+                this.elScore.textContent = String(score).padStart(6, '0');
+                this.elCoins.textContent = String(this.coinCount).padStart(2, '0');
+                this.elPink.textContent = String(this.pinkCoinCount);
+
+                if (this.player.isSuper) {
+                    this.elPower.textContent = 'SUPER \uD83C\uDF44';
+                    this.elPower.classList.add('is-super');
+                } else {
+                    this.elPower.textContent = 'SMALL';
+                    this.elPower.classList.remove('is-super');
+                }
+
+                const secs = Math.max(0, Math.ceil(this.timeRemaining));
+                this.elTime.textContent = String(secs).padStart(3, '0');
+                if (secs <= 15) this.elTime.classList.add('low-time');
+                else this.elTime.classList.remove('low-time');
+
+                this.elWorld.textContent = `1-${this.sectorCount}`;
+            }
+
+            /**
+             * ============================================================================
+             * 8. CORE PHYSICS, BLOCK BUMPS, POWER-UPS & COLLISION LOOP
+             * ============================================================================
+             */
+            loop(timestamp) {
+                const rawDt = (timestamp - this.lastTimestamp) / 1000;
+                this.lastTimestamp = timestamp;
+                const dt = Math.min(rawDt, 0.045);
+
+                this.update(dt);
+                this.render();
+
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+
+            update(dt) {
+                this.animTime += dt;
+
+                if (this.state === 'START') return;
+
+                if (this.state === 'GAMEOVER') {
+                    this.gameOverElapsed += dt;
+                    return;
+                }
+
+                if (this.state === 'DYING') {
+                    this.player.deadTimer += dt;
+                    if (this.player.deadTimer > 0.16) {
+                        this.player.vy += 1050 * dt;
+                        this.player.y += this.player.vy * dt;
+                    }
+                    if (this.player.deadTimer > 1.25) {
+                        this.finishGameOver();
+                    }
+                    return;
+                }
+
+                // 1. Course Countdown Timer
+                this.timeRemaining -= dt;
+                if (this.timeRemaining <= 0) {
+                    this.timeRemaining = 0;
+                    this.updateHUD();
+                    this.triggerDeath('TIME UP!');
+                    return;
+                }
+
+                // 2. Animate bumped blocks
+                for (let i = 0; i < this.solids.length; i++) {
+                    const s = this.solids[i];
+                    if (s.bumpOffset < 0) {
+                        s.bumpOffset = Math.min(0, s.bumpOffset + 75 * dt);
+                        s.y = s.baseY + s.bumpOffset;
+                    }
+                }
+
+                // 3. Update Super Mushrooms
+                this.updateMushrooms(dt);
+
+                // 4. Update Enemies (Goombas & Spinies)
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const e = this.enemies[i];
+                    if (e.flipped) {
+                        e.flipVy = (e.flipVy || 0) + 1150 * dt;
+                        e.y += e.flipVy * dt;
+                        e.x += (e.vx || 0) * 0.6 * dt;
+                        if (e.y > this.groundY + 110) this.enemies.splice(i, 1);
+                    } else if (e.squashed) {
+                        e.squashTimer -= dt;
+                        if (e.squashTimer <= 0) this.enemies.splice(i, 1);
+                    } else {
+                        e.x += e.vx * dt;
+                        if (e.x <= e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+                        else if (e.x + e.w >= e.maxX) { e.x = e.maxX - e.w; e.vx = -Math.abs(e.vx); }
+                    }
+                }
+
+                // 5. Update Arrow Pads cooldowns
+                for (let i = 0; i < this.pads.length; i++) {
+                    if (this.pads[i].cooldown > 0) this.pads[i].cooldown -= dt;
+                }
+
+                // 6. Update Hero Movement, Vault, Wall-Slide, Mushroom Grab & Spiny Shield
+                this.updateHero(dt);
+
+                // 7. Smooth Player-Tracking Camera
+                this.updateCamera(dt);
+
+                // 8. Update Popups & Particles
+                for (let i = this.popups.length - 1; i >= 0; i--) {
+                    const pp = this.popups[i];
+                    pp.y += pp.vy * dt;
+                    pp.life -= dt;
+                    if (pp.life <= 0) this.popups.splice(i, 1);
+                }
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const pt = this.particles[i];
+                    pt.life -= dt;
+                    if (pt.type === 'blockCoin') {
+                        pt.vy += 900 * dt;
+                        pt.y += pt.vy * dt;
+                    } else if (pt.type === 'brickDebris') {
+                        pt.vy += 1320 * dt;
+                        pt.x += pt.vx * dt;
+                        pt.y += pt.vy * dt;
+                        pt.rot = (pt.rot || 0) + (pt.vRot || 10) * dt;
+                    } else {
+                        pt.x += (pt.vx || 0) * dt;
+                        pt.y += (pt.vy || 0) * dt;
+                    }
+                    if (pt.life <= 0) this.particles.splice(i, 1);
+                }
+
+                // 9. Generate Ahead World & Refresh HUD
+                this.ensureWorldGenerated();
+                this.updateHUD();
+            }
+
+            isOverPit(footLeft, footRight) {
+                for (let i = 0; i < this.pits.length; i++) {
+                    const pit = this.pits[i];
+                    if (footLeft >= pit.x + 3 && footRight <= pit.x + pit.w - 3) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            knockEnemiesOnBlock(s) {
+                for (let i = 0; i < this.enemies.length; i++) {
+                    const e = this.enemies[i];
+                    if (e.squashed || e.flipped) continue;
+                    const horizOverlap = (e.x + e.w > s.x - 4) && (e.x < s.x + s.w + 4);
+                    const standingOnTop = Math.abs((e.y + e.h) - s.baseY) <= 10;
+                    if (horizOverlap && standingOnTop) {
+                        e.flipped = true;
+                        e.flipVy = -310;
+                        this.bonusScore += 100;
+                        this.audio.playStomp();
+                        this.addPopup(e.x + 12, e.y - 8, 'KO! +100', '#fbd000');
+                    }
+                }
+                // Also bounce any sliding Super Mushroom sitting right on top of the bumped block!
+                for (let i = 0; i < this.mushrooms.length; i++) {
+                    const m = this.mushrooms[i];
+                    if (m.collected || m.sprouting) continue;
+                    const horizOverlap = (m.x + m.w > s.x - 2) && (m.x < s.x + s.w + 2);
+                    const onTop = Math.abs((m.y + m.h) - s.baseY) <= 8;
+                    if (horizOverlap && onTop) {
+                        m.vy = -240;
+                    }
+                }
+            }
+
+            spawnBrickDebris(s) {
+                const cx = s.x + s.w / 2;
+                const cy = s.baseY + s.h / 2;
+                // 4 classic NES brick fragments: 2 upper high-arc pieces & 2 lower wide-arc pieces!
+                const pieces = [
+                    { ox: -6, oy: -6, vx: -92, vy: -390, vRot: -14 },
+                    { ox:  6, oy: -6, vx:  92, vy: -390, vRot:  14 },
+                    { ox: -6, oy:  6, vx: -125, vy: -255, vRot: -11 },
+                    { ox:  6, oy:  6, vx:  125, vy: -255, vRot:  11 }
+                ];
+                pieces.forEach(cfg => {
+                    this.particles.push({
+                        type: 'brickDebris',
+                        x: cx + cfg.ox,
+                        y: cy + cfg.oy,
+                        vx: cfg.vx,
+                        vy: cfg.vy,
+                        rot: 0,
+                        vRot: cfg.vRot,
+                        size: 9,
+                        life: 1.05
+                    });
+                });
+            }
+
+            bumpBlockFromBelow(s) {
+                // Knock/flip any enemy standing on top of this block!
+                this.knockEnemiesOnBlock(s);
+
+                if (s.kind === 'question') {
+                    const itemType = s.item;
+                    s.kind = 'empty';
+                    s.item = null;
+                    s.bumpOffset = -7;
+
+                    if (itemType === 'mushroom') {
+                        this.spawnMushroomFromBlock(s);
+                        this.addPopup(s.x + 13, s.baseY - 18, 'MUSHROOM!', '#ff8a80');
+                    } else {
+                        this.coinCount += 1;
+                        this.bonusScore += 100;
+                        this.audio.playCoin(false);
+                        this.particles.push({
+                            type: 'blockCoin',
+                            x: s.x + 6,
+                            y: s.baseY - 14,
+                            vy: -220,
+                            life: 0.42
+                        });
+                        this.addPopup(s.x + 13, s.baseY - 18, '+100', '#fbd000');
+                    }
+                } else if (s.kind === 'brick') {
+                    if (this.player.isSuper) {
+                        // SUPER STATE: Shatter & destroy the brick block!
+                        const idx = this.solids.indexOf(s);
+                        if (idx !== -1) {
+                            this.solids.splice(idx, 1);
+                        }
+                        this.bonusScore += 50;
+                        this.audio.playBrickBreak();
+                        this.spawnBrickDebris(s);
+                        this.spawnDustBurst(s.x + s.w / 2, s.baseY + s.h / 2, 5, '#fc9838');
+                        this.addPopup(s.x + 13, s.baseY - 10, 'SMASH +50', '#fc9838');
+                    } else {
+                        // SMALL STATE: Dull bump thud & upward nudge without breaking
+                        s.bumpOffset = -6;
+                        this.audio.playBump();
+                    }
+                } else {
+                    this.audio.playBump();
+                }
+            }
+
+            updateHero(dt) {
+                const p = this.player;
+
+                // Timers
+                if (p.transformTimer > 0) p.transformTimer = Math.max(0, p.transformTimer - dt);
+                if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+                if (p.grounded) {
+                    p.coyoteTimer = 0.10;
+                    p.airSpinUsed = false;
+                } else {
+                    p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+                }
+
+                if (p.wallCoyoteTimer > 0) p.wallCoyoteTimer = Math.max(0, p.wallCoyoteTimer - dt);
+                if (p.jumpBufferTimer > 0) p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+                if (p.airSpinTimer > 0) p.airSpinTimer = Math.max(0, p.airSpinTimer - dt);
+
+                if (p.vaultTimer > 0) {
+                    p.vaultTimer = Math.max(0, p.vaultTimer - dt);
+                    p.vaultSpinAngle += dt * Math.PI * 8;
+                    if (p.vaultTimer === 0) p.vaultTargetEnemy = null;
+                }
+
+                const speedBoost = p.vaultTimer > 0 ? 1.15 : (p.airSpinTimer > 0 ? 1.12 : 1.0);
+                p.vx = p.dir * p.runSpeed * speedBoost;
+
+                // Prevent running past left camera barrier
+                if (p.x < this.camera.leftBarrierX + 12 && p.dir < 0) {
+                    p.x = this.camera.leftBarrierX + 12;
+                    p.dir = 1;
+                    p.vx = p.runSpeed;
+                    this.addPopup(p.x + 12, p.y - 10, 'TURN >>', '#fbd000');
+                }
+
+                // --- STEP A: HORIZONTAL MOVEMENT & SOLID/VAULT/WALL DETECTION ---
+                p.x += p.vx * dt;
+                p.blockedByWall = false;
+                let touchingWallSide = 0;
+
+                for (let i = 0; i < this.solids.length; i++) {
+                    const s = this.solids[i];
+                    if (p.y + p.h <= s.baseY + 3 || p.y >= s.baseY + s.h - 3) continue;
+
+                    if (p.x + p.w > s.x && p.x < s.x + s.w) {
+                        const obstacleHeightAboveFeet = (p.y + p.h) - s.baseY;
+                        const canVaultHeight = obstacleHeightAboveFeet > 0 && obstacleHeightAboveFeet <= (this.TILE + 5);
+
+                        if (canVaultHeight && (p.grounded || p.vy >= -60) && !this.hasCeilingDirectlyAbove(s.x, s.w, s.baseY)) {
+                            this.triggerAutoVault(s.baseY, null);
+                        } else {
+                            if (p.vx > 0) {
+                                p.x = s.x - p.w;
+                                touchingWallSide = 1;
+                            } else if (p.vx < 0) {
+                                p.x = s.x + s.w;
+                                touchingWallSide = -1;
+                            }
+                            p.blockedByWall = true;
+                        }
+                    }
+                }
+
+                // Cling detection for smooth wall-sliding
+                if (touchingWallSide === 0 && !p.grounded) {
+                    const probeX = p.dir > 0 ? p.x + p.w + 1.5 : p.x - 1.5;
+                    for (let i = 0; i < this.solids.length; i++) {
+                        const s = this.solids[i];
+                        if (s.h < this.TILE * 1.4) continue;
+                        if (p.y + p.h > s.baseY + 8 && p.y < s.baseY + s.h - 4) {
+                            if (probeX >= s.x && probeX <= s.x + s.w) {
+                                touchingWallSide = p.dir;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // --- STEP B: WALL-SLIDE STATE & GRAVITY ---
+                p.wallSlideSide = 0;
+                if (!p.grounded && touchingWallSide !== 0 && p.vy > -35) {
+                    p.wallSlideSide = touchingWallSide;
+                    p.lastWallSide = touchingWallSide;
+                    p.wallCoyoteTimer = 0.13;
+                    p.airSpinUsed = false;
+
+                    if (Math.random() < 0.35) {
+                        this.particles.push({
+                            type: 'dust',
+                            x: touchingWallSide > 0 ? p.x + p.w : p.x,
+                            y: p.y + p.h * 0.6 + Math.random() * 8,
+                            vx: -touchingWallSide * (12 + Math.random() * 18),
+                            vy: -15 - Math.random() * 20,
+                            size: 3,
+                            color: '#ffffff',
+                            life: 0.22
+                        });
+                    }
+                }
+
+                // Buffered wall-jump
+                if (p.jumpBufferTimer > 0 && p.wallSlideSide !== 0) {
+                    const ws = p.wallSlideSide;
+                    p.dir = -ws;
+                    p.vx = p.dir * (p.runSpeed * 1.08);
+                    p.vy = -430;
+                    p.wallSlideSide = 0;
+                    p.wallCoyoteTimer = 0;
+                    p.jumpBufferTimer = 0;
+                    p.jumpHoldTimer = 0.15;
+                    p.airSpinUsed = false;
+                    p.x += p.dir * 3;
+                    this.audio.playWallKick();
+                    this.addPopup(p.x + 10, p.y - 8, 'WALL KICK!', '#ff9ce3');
+                }
+
+                let gravity = 1460;
+                if (p.airSpinTimer > 0) {
+                    gravity = 360;
+                } else if (p.vy < 0 && p.jumpHeld && p.jumpHoldTimer > 0) {
+                    p.jumpHoldTimer -= dt;
+                    gravity = 750;
+                } else if (p.vy > 0) {
+                    gravity = 1620;
+                }
+
+                p.vy += gravity * dt;
+
+                if (p.wallSlideSide !== 0 && p.vy > 90) {
+                    p.vy = 90;
+                } else if (p.vy > 660) {
+                    p.vy = 660;
+                }
+
+                // --- STEP C: VERTICAL MOVEMENT & LANDING / [?] BLOCK BUMP ---
+                const prevBottom = p.y + p.h;
+                const prevTop = p.y;
+                p.y += p.vy * dt;
+                p.grounded = false;
+
+                const overPit = this.isOverPit(p.x + 2, p.x + p.w - 2);
+                if (!overPit && p.vy >= 0 && prevBottom <= this.groundY + 10 && p.y + p.h >= this.groundY) {
+                    p.y = this.groundY - p.h;
+                    p.vy = 0;
+                    p.grounded = true;
+                }
+
+                // Check ceiling bumps cleanly (pick closest horizontally aligned block if hitting a seam)
+                let bumpedBlock = null;
+                let bestOverlap = 0;
+
+                for (let i = 0; i < this.solids.length; i++) {
+                    const s = this.solids[i];
+                    const overlapW = Math.min(p.x + p.w - 2, s.x + s.w) - Math.max(p.x + 2, s.x);
+                    if (overlapW <= 0) continue;
+
+                    // Landing on top
+                    if (p.vy >= 0 && prevBottom <= s.baseY + 10 && p.y + p.h >= s.baseY) {
+                        p.y = s.baseY - p.h;
+                        p.vy = 0;
+                        p.grounded = true;
+                    }
+                    // Bumping block from underneath during upward jump!
+                    else if (p.vy < 0 && prevTop >= s.baseY + s.h - 12 && p.y <= s.baseY + s.h) {
+                        if (overlapW > bestOverlap) {
+                            bestOverlap = overlapW;
+                            bumpedBlock = s;
+                        }
+                    }
+                }
+
+                if (bumpedBlock) {
+                    p.y = bumpedBlock.baseY + bumpedBlock.h;
+                    p.vy = 45;
+                    p.jumpHoldTimer = 0;
+                    this.bumpBlockFromBelow(bumpedBlock);
+                }
+
+                if (p.grounded && p.jumpBufferTimer > 0) {
+                    this.executeStandardJump();
+                }
+
+                // --- STEP D: COLLECT SUPER MUSHROOMS! ---
+                for (let i = 0; i < this.mushrooms.length; i++) {
+                    const m = this.mushrooms[i];
+                    if (m.collected) continue;
+                    // Allow grabbing as soon as it mostly sprouts or while sliding!
+                    if (p.x + p.w > m.x - 2 && p.x < m.x + m.w + 2 &&
+                        p.y + p.h > m.y - 2 && p.y < m.y + m.h + 2) {
+                        this.collectMushroom(m);
+                    }
+                }
+
+                // --- STEP E: DIRECTIONAL ARROW PADS ---
+                for (let i = 0; i < this.pads.length; i++) {
+                    const pd = this.pads[i];
+                    if (pd.cooldown > 0) continue;
+                    if (p.x + p.w > pd.x && p.x < pd.x + pd.w && p.y + p.h >= pd.y - 4 && p.y <= pd.y + pd.h) {
+                        pd.cooldown = 0.45;
+                        if (p.dir < 0) {
+                            p.dir = 1;
+                            this.audio.playSpringPad();
+                            this.addPopup(pd.x + 15, pd.y - 14, 'GO RIGHT! >>', '#fbd000');
+                            this.spawnDustBurst(pd.x + 15, pd.y, 6, '#fbd000');
+                        }
+                    }
+                }
+
+                // --- STEP F: CHECKPOINT FLAGS (+25s Time Bonus!) ---
+                for (let i = 0; i < this.flags.length; i++) {
+                    const fl = this.flags[i];
+                    if (!fl.triggered && p.x + p.w >= fl.x) {
+                        fl.triggered = true;
+                        this.sectorCount += 1;
+                        this.timeRemaining = Math.min(99, this.timeRemaining + 25);
+                        this.bonusScore += 500;
+                        this.audio.playCheckpoint();
+                        this.addPopup(fl.x, fl.y + 10, 'CHECKPOINT! +25s', '#80e27e');
+                        this.spawnDustBurst(fl.x + 6, fl.y + 20, 10, '#fbd000');
+                    }
+                }
+
+                // --- STEP G: COLLECT COINS (Pink Rally Coins = 10 Coins!) ---
+                for (let i = 0; i < this.coins.length; i++) {
+                    const c = this.coins[i];
+                    if (c.collected) continue;
+                    const cx = Math.max(p.x, Math.min(c.x, p.x + p.w));
+                    const cy = Math.max(p.y, Math.min(c.y, p.y + p.h));
+                    if ((c.x - cx) ** 2 + (c.y - cy) ** 2 <= (c.r + 5) ** 2) {
+                        c.collected = true;
+                        if (c.pink) {
+                            this.pinkCoinCount += 1;
+                            this.coinCount += 10;
+                            this.audio.playCoin(true);
+                            this.addPopup(c.x, c.y - 10, 'PINK +10 COINS!', '#ff77bc');
+                            this.spawnDustBurst(c.x, c.y, 7, '#ff77bc');
+                        } else {
+                            this.coinCount += 1;
+                            this.bonusScore += 50;
+                            this.audio.playCoin(false);
+                            this.addPopup(c.x, c.y - 8, '+50', '#fbd000');
+                        }
+                    }
+                }
+
+                // --- STEP H: ENEMIES (Goombas Auto-Vault/Stomp; Spinies Shrink Super or Kill Small!) ---
+                for (let i = 0; i < this.enemies.length; i++) {
+                    const e = this.enemies[i];
+                    if (e.squashed || e.flipped) continue;
+
+                    const hit = (
+                        p.x + p.w - 2 > e.x + 2 &&
+                        p.x + 2 < e.x + e.w - 2 &&
+                        p.y + p.h > e.y + 2 &&
+                        p.y < e.y + e.h - 2
+                    );
+
+                    if (!hit) continue;
+
+                    if (e.type === 'goomba') {
+                        const isFallingStomp = p.vy > 40 && (prevBottom <= e.y + 13);
+                        if (isFallingStomp) {
+                            e.squashed = true;
+                            e.squashTimer = 0.35;
+                            p.vy = p.jumpHeld ? -415 : -295;
+                            p.grounded = false;
+                            p.airSpinUsed = false;
+                            this.bonusScore += 200;
+                            this.audio.playStomp();
+                            this.addPopup(e.x + 12, e.y - 8, 'STOMP +200', '#ffffff');
+                        } else if (p.vaultTimer <= 0) {
+                            this.triggerAutoVault(e.y, e);
+                        }
+                    } else if (e.type === 'spiny') {
+                        // Spiny ("Spikey Guy") CANNOT be vaulted or stomped safely!
+                        if (p.invulnTimer > 0) {
+                            // Pass safely through Spinies during blinking i-frames!
+                            continue;
+                        }
+                        if (p.isSuper) {
+                            // SUPER SHIELD! Shrink back to Small instead of dying!
+                            this.shrinkSuperHeroFromSpiny(e);
+                        } else {
+                            this.triggerDeath('OUCH! SPIKEY GUY!');
+                            return;
+                        }
+                    }
+                }
+
+                // --- STEP I: PIT DEATH CHECK & PROGRESS TRACKING ---
+                if (p.y > this.groundY + 75) {
+                    this.triggerDeath('FELL IN PIT!');
+                    return;
+                }
+
+                if (p.x > this.maxWorldX) {
+                    this.maxWorldX = p.x;
+                }
+
+                if (p.grounded && !p.blockedByWall) {
+                    p.runCycle += (Math.abs(p.vx) / 26) * dt;
+                }
+            }
+
+            hasCeilingDirectlyAbove(blockX, blockW, blockTopY) {
+                const clearanceNeeded = this.player.isSuper ? (this.SUPER_H + 4) : 12;
+                for (let i = 0; i < this.solids.length; i++) {
+                    const other = this.solids[i];
+                    if (other.x + other.w > blockX + 4 && other.x < blockX + blockW - 4) {
+                        if (other.baseY + other.h >= blockTopY - clearanceNeeded && other.baseY < blockTopY) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            updateCamera(dt) {
+                const p = this.player;
+                const isLandscape = this.logicalWidth > this.logicalHeight;
+
+                const leadOffset = p.dir > 0
+                    ? (isLandscape ? this.logicalWidth * 0.28 : this.logicalWidth * 0.24)
+                    : (isLandscape ? this.logicalWidth * 0.52 : this.logicalWidth * 0.50);
+
+                let targetCamX = p.x - leadOffset;
+                targetCamX = Math.max(this.camera.leftBarrierX, targetCamX);
+
+                this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 7.5);
+
+                const highThreshold = this.groundY - this.logicalHeight * 0.62;
+                let targetCamY = 0;
+                if (p.y < highThreshold) {
+                    targetCamY = Math.max(-220, p.y - highThreshold);
+                }
+                this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 6.0);
+            }
+
+            /**
+             * ============================================================================
+             * 9. RENDERING PIPELINE (With Sprouting Mushrooms, Super Hero & I-Frame Blink)
+             * ============================================================================
+             */
+            render() {
+                const ctx = this.ctx;
+                const W = this.logicalWidth;
+                const H = this.logicalHeight;
+                const camX = Math.floor(this.camera.x);
+                const camY = Math.floor(this.camera.y);
+
+                // 1. NES Overworld Sky
+                ctx.fillStyle = '#5c94fc';
+                ctx.fillRect(0, 0, W, H);
+
+                // 2. Parallax Clouds
+                this.clouds.forEach(c => {
+                    const sx = Math.floor(c.x - camX * 0.35);
+                    const sy = Math.floor(c.y - camY * 0.25);
+                    if (sx > -90 && sx < W + 90) {
+                        this.drawCloud(ctx, sx, sy, c.size);
+                    }
+                });
+
+                ctx.save();
+                ctx.translate(-camX, -camY);
+
+                // 3. Background Hills & Bushes
+                this.decorations.forEach(d => {
+                    if (d.x > camX - 140 && d.x < camX + W + 140) {
+                        if (!this.isPointNearPit(d.x + 24)) {
+                            if (d.type === 'hill') this.drawHill(ctx, Math.floor(d.x), this.groundY, d.size);
+                            else this.drawBush(ctx, Math.floor(d.x), this.groundY, d.size);
+                        }
+                    }
+                });
+
+                // 4. Sprouting Mushrooms Draw Behind [?] Blocks so they emerge cleanly from inside!
+                this.mushrooms.forEach(m => {
+                    if (!m.collected && m.sprouting && m.x + m.w > camX - 30 && m.x < camX + W + 30) {
+                        this.drawMushroom(ctx, m);
+                    }
+                });
+
+                // 5. Tiled Brick Ground with Pit Cutouts
+                this.drawWorldGround(ctx, camX, W);
+
+                // 6. Checkpoint Flags
+                this.flags.forEach(fl => {
+                    if (fl.x > camX - 60 && fl.x < camX + W + 60) {
+                        this.drawCheckpointFlag(ctx, fl);
+                    }
+                });
+
+                // 7. Glowing Rightward Arrow Pads
+                this.pads.forEach(pd => {
+                    if (pd.x > camX - 50 && pd.x < camX + W + 50) {
+                        this.drawArrowPad(ctx, pd);
+                    }
+                });
+
+                // 8. Pipes, Vault Blocks, Towers & [?] Blocks
+                this.solids.forEach(s => {
+                    if (s.x + s.w < camX - 40 || s.x > camX + W + 40) return;
+                    if (s.kind === 'pipe') {
+                        this.drawPipe(ctx, Math.floor(s.x), Math.floor(s.y), s.w, s.h);
+                    } else if (s.kind === 'tower') {
+                        for (let t = 0; t < s.tilesHigh; t++) {
+                            this.drawBlock(ctx, Math.floor(s.x), Math.floor(s.y + t * this.TILE), this.TILE, this.TILE, 'hardblock');
+                        }
+                    } else {
+                        this.drawBlock(ctx, Math.floor(s.x), Math.floor(s.y), s.w, s.h, s.kind);
+                    }
+                });
+
+                // 9. Active Sliding Super Mushrooms (in front of blocks/ground)
+                this.mushrooms.forEach(m => {
+                    if (!m.collected && !m.sprouting && m.x + m.w > camX - 30 && m.x < camX + W + 30) {
+                        this.drawMushroom(ctx, m);
+                    }
+                });
+
+                // 10. Gold & Pink Rally Coins
+                this.coins.forEach(c => {
+                    if (!c.collected && c.x > camX - 30 && c.x < camX + W + 30) {
+                        this.drawCoin(ctx, Math.floor(c.x), Math.floor(c.y), c.pink);
+                    }
+                });
+
+                // 11. Particles, Popped Coins & Spinning Brick Debris
+                this.particles.forEach(pt => {
+                    if (pt.type === 'blockCoin') {
+                        this.drawCoin(ctx, Math.floor(pt.x + 6), Math.floor(pt.y), false);
+                    } else if (pt.type === 'brickDebris') {
+                        this.drawBrickFragment(ctx, pt);
+                    } else {
+                        ctx.fillStyle = pt.color || '#ffffff';
+                        ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
+                    }
+                });
+
+                // 12. Enemies (Goombas & Spinies)
+                this.enemies.forEach(e => {
+                    if (e.x + e.w > camX - 40 && e.x < camX + W + 40) {
+                        this.drawEnemy(ctx, e);
+                    }
+                });
+
+                // 13. Small or Super Parkour Hero
+                this.drawHero(ctx);
+
+                // 14. Floating Score & Action Popups
+                ctx.font = '8px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                this.popups.forEach(pp => {
+                    ctx.fillStyle = '#000000';
+                    ctx.fillText(pp.text, Math.floor(pp.x) + 1, Math.floor(pp.y) + 1);
+                    ctx.fillStyle = pp.color;
+                    ctx.fillText(pp.text, Math.floor(pp.x), Math.floor(pp.y));
+                });
+
+                ctx.restore();
+            }
+
+            isPointNearPit(x) {
+                for (let i = 0; i < this.pits.length; i++) {
+                    const pit = this.pits[i];
+                    if (x > pit.x - 18 && x < pit.x + pit.w + 18) return true;
+                }
+                return false;
+            }
+
+            drawCloud(ctx, x, y, size) {
+                const w = size === 2 ? 56 : 36;
+                const h = 18;
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x - 2, y + 6, w + 4, h - 4);
+                ctx.fillRect(x + 8, y - 2, w - 16, 10);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x, y + 6, w, h - 6);
+                ctx.fillRect(x + 10, y, w - 20, 8);
+                ctx.fillStyle = '#bce0ff';
+                ctx.fillRect(x + 2, y + h - 4, w - 4, 3);
+            }
+
+            drawHill(ctx, x, groundY, size) {
+                const steps = size === 2 ? 5 : 3;
+                const stepW = 12;
+                const stepH = 8;
+                const totalW = steps * 2 * stepW;
+                for (let i = 0; i < steps; i++) {
+                    const rx = x + i * stepW;
+                    const rw = totalW - i * 2 * stepW;
+                    const ry = groundY - (i + 1) * stepH;
+                    const rh = (i + 1) * stepH;
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 2);
+                    ctx.fillStyle = '#00a800';
+                    ctx.fillRect(rx, ry, rw, rh);
+                }
+                ctx.fillStyle = '#005800';
+                ctx.fillRect(x + Math.floor(totalW / 2) - 2, groundY - steps * stepH + 8, 4, 8);
+            }
+
+            drawBush(ctx, x, groundY, size) {
+                const w = 26 + size * 14;
+                const h = 14;
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x - 2, groundY - h + 2, w + 4, h - 2);
+                ctx.fillRect(x + 6, groundY - h - 4, w - 12, 8);
+                ctx.fillStyle = '#58d854';
+                ctx.fillRect(x, groundY - h + 4, w, h - 4);
+                ctx.fillRect(x + 8, groundY - h - 2, w - 16, 8);
+            }
+
+            drawWorldGround(ctx, camX, viewW) {
+                const tileW = 16;
+                const tileH = 16;
+                const gY = this.groundY;
+                const gH = this.groundHeight + 60;
+
+                let segments = [{ start: camX - 32, end: camX + viewW + 32 }];
+                for (let i = 0; i < this.pits.length; i++) {
+                    const pit = this.pits[i];
+                    if (pit.x + pit.w < camX - 32 || pit.x > camX + viewW + 32) continue;
+                    const nextSegs = [];
+                    for (const seg of segments) {
+                        if (pit.x + pit.w <= seg.start || pit.x >= seg.end) {
+                            nextSegs.push(seg);
+                        } else {
+                            if (pit.x > seg.start) nextSegs.push({ start: seg.start, end: Math.floor(pit.x) });
+                            if (pit.x + pit.w < seg.end) nextSegs.push({ start: Math.ceil(pit.x + pit.w), end: seg.end });
+                        }
+                    }
+                    segments = nextSegs;
+                }
+
+                for (const seg of segments) {
+                    const segW = seg.end - seg.start;
+                    if (segW <= 0) continue;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(seg.start, gY, segW, gH);
+                    ctx.clip();
+
+                    ctx.fillStyle = '#c84c0c';
+                    ctx.fillRect(seg.start, gY, segW, gH);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(seg.start, gY, segW, 2);
+                    ctx.fillStyle = '#fc9838';
+                    ctx.fillRect(seg.start, gY + 2, segW, 3);
+
+                    const startTileX = Math.floor(seg.start / tileW) * tileW;
+                    for (let ry = gY; ry < gY + gH; ry += tileH) {
+                        const rowIdx = Math.round((ry - gY) / tileH);
+                        const stagger = (rowIdx % 2) * (tileW / 2);
+                        ctx.fillStyle = '#000000';
+                        if (ry > gY) ctx.fillRect(seg.start, ry, segW, 2);
+
+                        for (let tx = startTileX - tileW; tx < seg.end + tileW; tx += tileW) {
+                            const vx = tx + stagger;
+                            ctx.fillStyle = '#000000';
+                            ctx.fillRect(vx, ry, 2, tileH);
+                            ctx.fillStyle = '#fc9838';
+                            ctx.fillRect(vx + 2, ry + 2, 2, tileH - 4);
+                        }
+                    }
+                    ctx.restore();
+
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(seg.start, gY, 2, gH);
+                    ctx.fillRect(seg.end - 2, gY, 2, gH);
+                }
+            }
+
+            drawCheckpointFlag(ctx, fl) {
+                const x = Math.floor(fl.x);
+                const y = Math.floor(fl.y);
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x - 6, this.groundY - 12, 16, 12);
+                ctx.fillStyle = '#fc9838';
+                ctx.fillRect(x - 4, this.groundY - 10, 12, 8);
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x, y, 4, fl.h - 12);
+                ctx.fillStyle = '#d8f8d8';
+                ctx.fillRect(x + 1, y, 2, fl.h - 12);
+
+                ctx.fillStyle = '#fbd000';
+                ctx.fillRect(x - 2, y - 6, 8, 8);
+
+                const flagY = fl.triggered ? y + 6 : y + 36;
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x + 4, flagY - 2, 24, 18);
+                ctx.fillStyle = fl.triggered ? '#43b047' : '#e52521';
+                ctx.fillRect(x + 4, flagY, 22, 14);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x + 9, flagY + 4, 6, 6);
+            }
+
+            drawArrowPad(ctx, pd) {
+                const x = Math.floor(pd.x);
+                const y = Math.floor(pd.y);
+                const pulse = Math.floor(this.animTime * 8) % 2 === 0;
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x, y, pd.w, pd.h);
+                ctx.fillStyle = pulse ? '#fbd000' : '#fc9838';
+                ctx.fillRect(x + 2, y + 2, pd.w - 4, pd.h - 4);
+
+                ctx.fillStyle = '#e52521';
+                ctx.fillRect(x + 8, y + 3, 4, 4);
+                ctx.fillRect(x + 12, y + 4, 3, 2);
+                ctx.fillRect(x + 17, y + 3, 4, 4);
+                ctx.fillRect(x + 21, y + 4, 3, 2);
+            }
+
+            drawPipe(ctx, x, y, w, h) {
+                const lipH = 14;
+                const bodyX = x + 3;
+                const bodyW = w - 6;
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(bodyX, y + lipH, bodyW, h - lipH);
+                ctx.fillStyle = '#00a800';
+                ctx.fillRect(bodyX + 2, y + lipH, bodyW - 4, h - lipH);
+                ctx.fillStyle = '#80d010';
+                ctx.fillRect(bodyX + 5, y + lipH, 6, h - lipH);
+                ctx.fillRect(bodyX + 13, y + lipH, 2, h - lipH);
+                ctx.fillStyle = '#005800';
+                ctx.fillRect(bodyX + bodyW - 7, y + lipH, 5, h - lipH);
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x, y, w, lipH);
+                ctx.fillStyle = '#00a800';
+                ctx.fillRect(x + 2, y + 2, w - 4, lipH - 4);
+                ctx.fillStyle = '#80d010';
+                ctx.fillRect(x + 5, y + 2, 7, lipH - 4);
+                ctx.fillRect(x + 14, y + 2, 2, lipH - 4);
+                ctx.fillStyle = '#005800';
+                ctx.fillRect(x + w - 8, y + 2, 6, lipH - 4);
+            }
+
+            drawBlock(ctx, x, y, w, h, kind) {
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x, y, w, h);
+
+                if (kind === 'question') {
+                    const flashIdx = Math.floor(this.animTime * 6) % 4;
+                    const colors = ['#fc9838', '#fbd000', '#fc9838', '#c84c0c'];
+                    ctx.fillStyle = colors[flashIdx];
+                    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(x + 3, y + 3, 2, 2);
+                    ctx.fillRect(x + w - 5, y + 3, 2, 2);
+                    ctx.fillRect(x + 3, y + h - 5, 2, 2);
+                    ctx.fillRect(x + w - 5, y + h - 5, 2, 2);
+
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(x + 9, y + 6, 9, 3);
+                    ctx.fillRect(x + 15, y + 9, 3, 4);
+                    ctx.fillRect(x + 11, y + 12, 6, 3);
+                    ctx.fillRect(x + 11, y + 19, 3, 3);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(x + 8, y + 5, 9, 3);
+                    ctx.fillRect(x + 14, y + 8, 3, 4);
+                    ctx.fillRect(x + 10, y + 11, 6, 3);
+                    ctx.fillRect(x + 10, y + 18, 3, 3);
+                } else if (kind === 'hardblock') {
+                    ctx.fillStyle = '#d89058';
+                    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+                    ctx.fillStyle = '#fce0a8';
+                    ctx.fillRect(x + 2, y + 2, w - 4, 3);
+                    ctx.fillRect(x + 2, y + 2, 3, h - 4);
+                    ctx.fillStyle = '#884000';
+                    ctx.fillRect(x + 2, y + h - 5, w - 4, 3);
+                    ctx.fillRect(x + w - 5, y + 2, 3, h - 4);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(x + 5, y + 5, 2, 2);
+                    ctx.fillRect(x + w - 7, y + 5, 2, 2);
+                    ctx.fillRect(x + 5, y + h - 7, 2, 2);
+                    ctx.fillRect(x + w - 7, y + h - 7, 2, 2);
+                } else if (kind === 'brick') {
+                    ctx.fillStyle = '#c84c0c';
+                    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+                    ctx.fillStyle = '#fc9838';
+                    ctx.fillRect(x + 2, y + 2, w - 4, 2);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(x + 2, y + 9, w - 4, 2);
+                    ctx.fillRect(x + 2, y + 17, w - 4, 2);
+                    ctx.fillRect(x + 12, y + 2, 2, 7);
+                    ctx.fillRect(x + 6, y + 11, 2, 6);
+                    ctx.fillRect(x + 18, y + 11, 2, 6);
+                    ctx.fillRect(x + 12, y + 19, 2, 5);
+                } else {
+                    // Empty riveted brown block after [?] is bumped
+                    ctx.fillStyle = '#8c5a3c';
+                    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(x + 4, y + 4, 2, 2);
+                    ctx.fillRect(x + w - 6, y + 4, 2, 2);
+                    ctx.fillRect(x + 4, y + h - 6, 2, 2);
+                    ctx.fillRect(x + w - 6, y + h - 6, 2, 2);
+                }
+            }
+
+            drawMushroom(ctx, m) {
+                const img = this.spriteCache['superMushroom'];
+                if (img) {
+                    ctx.drawImage(img, Math.floor(m.x), Math.floor(m.y), m.w, m.h);
+                }
+            }
+
+            drawCoin(ctx, cx, cy, isPink) {
+                const spinStep = Math.floor(this.animTime * 8) % 4;
+                const widths = isPink ? [13, 8, 3, 8] : [10, 6, 2, 6];
+                const w = widths[spinStep];
+                const h = isPink ? 17 : 14;
+                const x = cx - Math.floor(w / 2);
+                const y = cy - Math.floor(h / 2);
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+                ctx.fillStyle = isPink ? '#ff4fa3' : '#fbd000';
+                ctx.fillRect(x, y, w, h);
+
+                if (w >= 6) {
+                    ctx.fillStyle = isPink ? '#ffc4e1' : '#fff699';
+                    ctx.fillRect(x + 1, y + 2, 2, h - 4);
+                    ctx.fillStyle = isPink ? '#b81d68' : '#c87800';
+                    ctx.fillRect(x + Math.floor(w / 2), y + 3, 2, h - 6);
+                }
+            }
+
+            drawBrickFragment(ctx, pt) {
+                const sz = pt.size || 9;
+                const half = Math.floor(sz / 2);
+                ctx.save();
+                ctx.translate(Math.floor(pt.x), Math.floor(pt.y));
+                // Crisp 90-degree stepped pixel-art spin!
+                const quarterTurns = Math.floor(pt.rot / (Math.PI / 2));
+                ctx.rotate(quarterTurns * (Math.PI / 2));
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(-half - 1, -half - 1, sz + 2, sz + 2);
+                ctx.fillStyle = '#c84c0c';
+                ctx.fillRect(-half, -half, sz, sz);
+                ctx.fillStyle = '#fc9838';
+                ctx.fillRect(-half, -half, sz - 2, 3);
+                ctx.fillRect(-half, -half, 2, sz - 2);
+                ctx.restore();
+            }
+
+            drawEnemy(ctx, e) {
+                if (e.flipped) {
+                    const img = this.spriteCache[e.type === 'spiny' ? 'spiny1' : 'goomba1'];
+                    if (img) {
+                        ctx.save();
+                        ctx.translate(Math.floor(e.x + e.w / 2), Math.floor(e.y + e.h / 2));
+                        ctx.scale(1, -1); // Upside-down KO flip!
+                        ctx.drawImage(img, -Math.floor(e.w / 2), -Math.floor(e.h / 2), e.w, e.h);
+                        ctx.restore();
+                    }
+                    return;
+                }
+
+                if (e.type === 'spiny') {
+                    const step = Math.floor(this.animTime * 7) % 2;
+                    const img = this.spriteCache[step === 0 ? 'spiny1' : 'spiny2'];
+                    if (img) {
+                        ctx.save();
+                        const flip = e.vx > 0;
+                        if (flip) {
+                            ctx.translate(Math.floor(e.x + e.w), Math.floor(e.y));
+                            ctx.scale(-1, 1);
+                            ctx.drawImage(img, 0, 0, e.w, e.h);
+                        } else {
+                            ctx.drawImage(img, Math.floor(e.x), Math.floor(e.y), e.w, e.h);
+                        }
+                        ctx.restore();
+                    }
+                    return;
+                }
+
+                let spriteKey = 'goomba1';
+                if (e.squashed) spriteKey = 'goombaFlat';
+                else if (Math.floor(this.animTime * 7) % 2 === 1) spriteKey = 'goomba2';
+
+                const img = this.spriteCache[spriteKey];
+                if (img) {
+                    ctx.drawImage(img, Math.floor(e.x), Math.floor(e.y), e.w, e.h);
+                }
+            }
+
+            drawHero(ctx) {
+                const p = this.player;
+
+                // During classic NES grow/shrink transition, rapidly alternate Small & Super appearance!
+                let renderAsSuper = p.isSuper;
+                if (p.transformTimer > 0 && this.state === 'PLAYING') {
+                    renderAsSuper = (Math.floor(p.transformTimer * 24) % 2 === 0) ? p.isSuper : !p.isSuper;
+                }
+
+                let spriteKey = renderAsSuper ? 'superIdle' : 'heroIdle';
+                let flipX = p.dir < 0;
+
+                if (this.state === 'DYING' || this.state === 'GAMEOVER') {
+                    spriteKey = 'heroDead';
+                    renderAsSuper = false;
+                } else if (this.state === 'START') {
+                    spriteKey = renderAsSuper ? 'superIdle' : 'heroIdle';
+                } else if (p.vaultTimer > 0 || p.airSpinTimer > 0) {
+                    spriteKey = 'heroVault';
+                } else if (p.wallSlideSide !== 0) {
+                    spriteKey = renderAsSuper ? 'superWallSlide' : 'heroWallSlide';
+                    flipX = p.wallSlideSide < 0;
+                } else if (!p.grounded) {
+                    spriteKey = renderAsSuper ? 'superJump' : 'heroJump';
+                } else if (p.blockedByWall) {
+                    spriteKey = renderAsSuper ? 'superPush' : 'heroPush';
+                } else {
+                    const runFrames = renderAsSuper
+                        ? ['superRun1', 'superRun2', 'superRun3', 'superRun2']
+                        : ['heroRun1', 'heroRun2', 'heroRun3', 'heroRun2'];
+                    spriteKey = runFrames[Math.floor(p.runCycle) % runFrames.length];
+                }
+
+                const img = this.spriteCache[spriteKey];
+                if (!img) return;
+
+                ctx.save();
+
+                // Semi-transparent blinking during Invincibility Frames after shrinking on a Spiny!
+                if (p.invulnTimer > 0 && this.state === 'PLAYING') {
+                    ctx.globalAlpha = (Math.floor(this.animTime * 18) % 2 === 0) ? 0.35 : 0.95;
+                }
+
+                const bottomY = Math.floor(p.y + p.h);
+                const centerX = Math.floor(p.x + p.w / 2);
+
+                if (p.vaultTimer > 0 || p.airSpinTimer > 0) {
+                    const drawH = renderAsSuper ? 36 : 30;
+                    const drawW = renderAsSuper ? 26 : 24;
+                    ctx.translate(centerX, bottomY - drawH / 2);
+                    if (p.vaultTimer > 0) {
+                        ctx.rotate(p.dir * p.vaultSpinAngle);
+                    } else {
+                        const twirlScale = Math.cos(p.airSpinTimer * 28);
+                        ctx.scale(twirlScale >= 0 ? 1 : -1, 1);
+                    }
+                    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+                } else {
+                    // Maintain crisp 2x logical pixel scale from trimmed sprite rows so feet rest strictly at bottomY (y + h)!
+                    const drawW = renderAsSuper ? 28 : 22;
+                    const drawH = renderAsSuper
+                        ? Math.round(img.height * 2.15)
+                        : Math.round(img.height * 1.9);
+                    ctx.translate(centerX, bottomY);
+                    if (flipX) ctx.scale(-1, 1);
+                    ctx.drawImage(img, -Math.floor(drawW / 2), -drawH, drawW, drawH);
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // Safe single-instance bootstrap across DOMContentLoaded & load
+        (function bootstrapGame() {
+            let gameInstance = null;
+            const init = () => {
+                if (gameInstance) {
+                    gameInstance.handleResize();
+                    return;
+                }
+                gameInstance = new ParkourRunnerGame();
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init, { once: true });
+            } else {
+                init();
+            }
+            window.addEventListener('load', () => {
+                if (gameInstance) gameInstance.handleResize();
+                else init();
+            });
+        })();
+    </script>
+</body>
+</html>
